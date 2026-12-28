@@ -63,9 +63,10 @@ interface PlayerContextValue {
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const togglePlayRef = useRef<() => void>(() => {});
   const goNextRef = useRef<() => void>(() => {});
+  const goPrevRef = useRef<() => void>(() => {});
   const currentTrackRef = useRef<Track | null>(null);
   const isPlayingRef = useRef(false);
 
@@ -321,6 +322,35 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     };
   }, [currentTrack, isPlaying, goNext, goPrev]);
 
+  // Android media notification bridge - update service on track/play state changes
+  useEffect(() => {
+    const bridge = (window as any)?.AndroidMediaBridge;
+    if (!bridge) return;
+    if (!currentTrack) {
+      bridge.stopNotification();
+      return;
+    }
+    bridge.updateNotification(
+      currentTrack.title ?? "",
+      currentTrack.artist ?? "",
+      currentTrack.album ?? "",
+      isPlaying,
+      language,
+    );
+  }, [currentTrack, isPlaying, language]);
+
+  // Android media notification - action events from native service
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail === "prev") goPrevRef.current();
+      else if (detail === "toggle") togglePlayRef.current();
+      else if (detail === "next") goNextRef.current();
+    };
+    window.addEventListener("sonora:media-action", handler);
+    return () => window.removeEventListener("sonora:media-action", handler);
+  }, []);
+
   // Tray listeners — events from lib.rs menu
   useEffect(() => {
     const unlisten: Array<() => void> = [];
@@ -385,6 +415,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   togglePlayRef.current = togglePlay;
   goNextRef.current = goNext;
+  goPrevRef.current = goPrev;
 
   const seek = useCallback((seconds: number) => {
     const audio = audioRef.current;

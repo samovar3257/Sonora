@@ -1,4 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  Heart,
+  ListMusic,
+  Menu,
+  Music,
+  Settings,
+  X,
+} from "lucide-react";
 import { Backdrop } from "../common/Backdrop";
 import { SettingsModal } from "../common/SettingsModal";
 import type { Playlist, PlaylistMetaUpdate, Track } from "../../types/music";
@@ -10,7 +18,6 @@ import { TrackList } from "../library/TrackList";
 import { PlaylistManager } from "../library/PlaylistManager";
 import { PlaylistHeader } from "../library/PlaylistHeader";
 import { EditPlaylistModal } from "../library/EditPlaylistModal";
-import { GearIcon } from "../common/icons";
 import type { View } from "../desktop/DesktopLayout";
 import { useI18n } from "../../i18n/I18nContext";
 import { formatTracksInList } from "../../i18n/translations";
@@ -39,10 +46,19 @@ export function MobileLayout({
   onUpdatePlaylist,
 }: Props) {
   const { t, language } = useI18n();
-  const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayer();
+  const {
+    currentTrack,
+    isPlaying,
+    playTrack,
+    togglePlay,
+    currentTime,
+    duration,
+  } = usePlayer();
   const { setDynamicCoverSource } = useTheme();
-  const [seekOpen, setSeekOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [playerOpen, setPlayerOpen] = useState(false);
+  const touchStartX = useRef<number | null>(null);
   const [showPlaylists, setShowPlaylists] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -100,16 +116,6 @@ export function MobileLayout({
 
   const cover = currentTrack ? assetUrl(currentTrack.cover_path) : null;
 
-  const togglePlaylists = () => {
-    if (view.kind === "playlist" && showPlaylists) {
-      setShowPlaylists(false);
-      return;
-    }
-    const first = view.kind === "playlist" ? view.id : playlists[0]?.id;
-    setShowPlaylists(true);
-    setView({ kind: "playlist", id: first ?? 0 });
-  };
-
   const selectPlaylist = (id: number) => {
     setView({ kind: "playlist", id });
     setShowPlaylists(false);
@@ -128,16 +134,152 @@ export function MobileLayout({
     setEditingId(null);
   };
 
+  const pct = duration > 0 ? (currentTime / duration) * 100 : 0;
+
+  const closeDrawer = () => setDrawerOpen(false);
+
+  const goAllTracks = () => {
+    setShowPlaylists(false);
+    setView({ kind: "all" });
+    closeDrawer();
+  };
+
+  const goLiked = () => {
+    setShowPlaylists(false);
+    setView({ kind: "liked" });
+    closeDrawer();
+  };
+
+  const openPlaylists = () => {
+    const first = view.kind === "playlist" ? view.id : playlists[0]?.id;
+    setShowPlaylists(true);
+    setView({ kind: "playlist", id: first ?? 0 });
+    closeDrawer();
+  };
+
+  const selectDrawerPlaylist = (id: number) => {
+    selectPlaylist(id);
+    closeDrawer();
+  };
+
+  const openSettings = () => {
+    setSettingsOpen(true);
+    closeDrawer();
+  };
+
+  const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    touchStartX.current = event.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    const startX = touchStartX.current;
+    touchStartX.current = null;
+    if (startX == null) return;
+    const endX = event.changedTouches[0]?.clientX ?? startX;
+    const dx = endX - startX;
+    if (startX <= 35 && dx > 60) setDrawerOpen(true);
+    else if (drawerOpen && dx < -60) setDrawerOpen(false);
+  };
+
   return (
-    <div className="flex h-screen flex-col bg-[#121212] text-white">
+    <div
+      className="flex h-screen flex-col bg-[#121212] text-white"
+      style={{
+        paddingTop: "env(safe-area-inset-top)",
+      }}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
       {/* Top bar */}
       <div className="flex h-14 shrink-0 items-center gap-2 border-b border-[#282828] bg-[#181818] px-3">
         <button
           type="button"
-          onClick={() => setSeekOpen((open) => !open)}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+          onClick={() => setDrawerOpen((open) => !open)}
+          aria-label={t("menu")}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/10"
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded bg-[#242424]">
+          <Menu className="h-6 w-6" aria-hidden="true" />
+        </button>
+        <h1 className="min-w-0 flex-1 truncate text-base font-bold">
+          {heading}
+        </h1>
+      </div>
+
+      {/* Main area */}
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <Backdrop />
+        <div className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="min-h-0 flex-1 overflow-y-auto p-3">
+            {view.kind === "playlist" && showPlaylists ? (
+              <PlaylistManager
+                playlists={playlists}
+                activeId={view.id}
+                onSelect={selectPlaylist}
+              />
+            ) : (
+              <>
+                {activePlaylist ? (
+                  <PlaylistHeader
+                    playlist={activePlaylist}
+                    tracks={tracks}
+                    isPlaying={isThisPlaylistPlaying}
+                    onPlay={handlePlayPlaylist}
+                    onEdit={() => setEditingId(activePlaylist.id)}
+                    onChangeCover={() => setEditingId(activePlaylist.id)}
+                    className="mb-4"
+                  />
+                ) : (
+                  <div className="mb-3 px-1">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#1DB954]">
+                      {view.kind === "liked" ? t("collection") : t("library")}
+                    </p>
+                    <h1 className="mt-1 truncate text-2xl font-black tracking-tight">
+                      {heading}
+                    </h1>
+                    <p className="mt-1 text-xs text-[#B3B3B3]">
+                      {formatTracksInList(language, tracks.length)}
+                    </p>
+                  </div>
+                )}
+
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={t("searchPlaceholder")}
+                  className="w-full rounded-full border border-white/10 bg-[#242424]/85 px-3.5 py-2 text-sm text-white outline-none transition-all duration-300 placeholder:text-[#717171] focus:border-[#1DB954]/60 focus:ring-2 focus:ring-[#1DB954]/15"
+                />
+
+                <div className="mt-3">
+                  <TrackList
+                    tracks={filtered}
+                    likedIds={likedIds}
+                    onToggleLike={onToggleLike}
+                    playlistId={
+                      view.kind === "playlist" && !query.trim()
+                        ? view.id
+                        : null
+                    }
+                    contextPlaylistId={view.kind === "playlist" ? view.id : null}
+                    onTracksChanged={onScanResult}
+                  />
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Compact mini-player */}
+      <div
+        className="relative z-20 shrink-0 border-t border-[#282828] bg-[#181818]"
+        style={{ paddingBottom: "max(env(safe-area-inset-bottom), 48px)" }}
+      >
+        <button
+          type="button"
+          onClick={() => setPlayerOpen(true)}
+          className="flex h-14 w-full items-center gap-3 px-3 text-left"
+        >
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-[#242424]">
             {cover ? (
               <img src={cover} alt="" className="h-full w-full object-cover" />
             ) : (
@@ -156,128 +298,146 @@ export function MobileLayout({
             {isPlaying ? "❚❚" : "▶"}
           </span>
         </button>
-
-        <button
-          type="button"
-          onClick={() => setSettingsOpen(true)}
-          aria-label={t("settings")}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#B3B3B3] transition-all duration-300 hover:rotate-45 hover:bg-white/10 hover:text-[#1DB954]"
-        >
-          <GearIcon className="h-4 w-4" />
-        </button>
+        <div className="absolute top-0 left-0 h-0.5 w-full bg-[#2c2c2c]">
+          <div
+            className="h-full bg-[#1DB954] transition-[width] duration-300"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
       </div>
 
-      {seekOpen && (
-        <div className="border-b border-[#282828] bg-[#181818] px-4 py-3">
-          <SeekMini />
-        </div>
+      {/* Left drawer */}
+      {drawerOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/60"
+          onClick={() => setDrawerOpen(false)}
+        />
       )}
-
-      <div className="flex min-h-0 flex-1">
-        {/* Vertical quick switch */}
-        <div className="flex w-12 shrink-0 flex-col items-center gap-2 border-r border-[#282828] bg-[#181818] py-3">
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[85vw] flex-col bg-zinc-950/95 backdrop-blur-md transition-transform duration-300 ease-out ${
+          drawerOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+        style={{
+          paddingTop: "max(env(safe-area-inset-top), 16px)",
+          paddingBottom: "max(env(safe-area-inset-bottom), 16px)",
+        }}
+        aria-hidden={!drawerOpen}
+      >
+        <div className="flex items-center justify-between px-4 pb-2">
+          <span className="text-xs font-bold uppercase tracking-[0.22em] text-[#B3B3B3]">
+            Sonora
+          </span>
           <button
             type="button"
-            onClick={() => setView({ kind: "all" })}
-            aria-label={t("allTracks")}
-            className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-semibold transition-all duration-300 ${
-              view.kind === "all"
-                ? "bg-[#1DB954] text-black"
-                : "text-[#B3B3B3] hover:bg-white/5 hover:text-white"
-            }`}
+            onClick={() => setDrawerOpen(false)}
+            aria-label={t("close")}
+            className="flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/10"
           >
-            1
-          </button>
-          <button
-            type="button"
-            onClick={() => setView({ kind: "liked" })}
-            aria-label={t("likedSongs")}
-            className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-semibold transition-all duration-300 ${
-              view.kind === "liked"
-                ? "bg-[#1DB954] text-black"
-                : "text-[#B3B3B3] hover:bg-white/5 hover:text-white"
-            }`}
-          >
-            2
-          </button>
-          <button
-            type="button"
-            onClick={togglePlaylists}
-            aria-label={t("playlists")}
-            className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-semibold transition-all duration-300 ${
-              view.kind === "playlist"
-                ? "bg-[#1DB954] text-black"
-                : "text-[#B3B3B3] hover:bg-white/5 hover:text-white"
-            }`}
-          >
-            3
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
+        <nav className="flex-1 overflow-y-auto px-2 py-2">
+          <button
+            type="button"
+            onClick={goAllTracks}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition hover:bg-white/5"
+            aria-current={view.kind === "all" && !showPlaylists ? "page" : undefined}
+          >
+            <Music className="h-5 w-5 text-[#1DB954]" aria-hidden="true" />
+            <span>{t("allTracks")}</span>
+          </button>
+          <button
+            type="button"
+            onClick={goLiked}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition hover:bg-white/5"
+            aria-current={view.kind === "liked" ? "page" : undefined}
+          >
+            <Heart className="h-5 w-5 text-[#1DB954]" aria-hidden="true" />
+            <span>{t("likedSongs")}</span>
+          </button>
+          <button
+            type="button"
+            onClick={openPlaylists}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition hover:bg-white/5"
+            aria-current={view.kind === "playlist" ? "page" : undefined}
+          >
+            <ListMusic className="h-5 w-5 text-[#1DB954]" aria-hidden="true" />
+            <span>{t("playlists")}</span>
+          </button>
+          {playlists.length > 0 && (
+            <div className="ml-6 mt-1 border-l border-white/10 pl-2">
+              {playlists.map((playlist) => (
+                <button
+                  key={playlist.id}
+                  type="button"
+                  onClick={() => selectDrawerPlaylist(playlist.id)}
+                  className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm transition hover:bg-white/5 ${
+                    view.kind === "playlist" && view.id === playlist.id
+                      ? "text-[#1DB954]"
+                      : "text-[#c9c9c9]"
+                  }`}
+                >
+                  <ListMusic className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{playlist.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={openSettings}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition hover:bg-white/5"
+          >
+            <Settings className="h-5 w-5 text-[#1DB954]" aria-hidden="true" />
+            <span>{t("settings")}</span>
+          </button>
+        </nav>
+      </aside>
 
-        {/* Main area */}
-        <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-          <Backdrop />
-          <div className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="min-h-0 flex-1 overflow-y-auto p-3">
-              {view.kind === "playlist" && showPlaylists ? (
-                <PlaylistManager
-                  playlists={playlists}
-                  activeId={view.id}
-                  onSelect={selectPlaylist}
-                />
+      {/* Fullscreen player */}
+      {playerOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex flex-col bg-[#101010]"
+          style={{
+            paddingTop: "env(safe-area-inset-top)",
+            paddingBottom: "max(env(safe-area-inset-bottom), 48px)",
+          }}
+        >
+          <div className="flex items-center justify-between px-4 py-3">
+            <span className="text-xs font-bold uppercase tracking-[0.22em] text-[#B3B3B3]">
+              {heading}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPlayerOpen(false)}
+              aria-label={t("close")}
+              className="flex h-11 w-11 items-center justify-center rounded-full text-white hover:bg-white/10"
+            >
+              <X className="h-6 w-6" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 px-6">
+            <div className="flex aspect-square w-full max-w-[320px] items-center justify-center overflow-hidden rounded-2xl bg-[#242424] shadow-2xl">
+              {cover ? (
+                <img src={cover} alt="" className="h-full w-full object-cover" />
               ) : (
-                <>
-                  {activePlaylist ? (
-                    <PlaylistHeader
-                      playlist={activePlaylist}
-                      tracks={tracks}
-                      isPlaying={isThisPlaylistPlaying}
-                      onPlay={handlePlayPlaylist}
-                      onEdit={() => setEditingId(activePlaylist.id)}
-                      onChangeCover={() => setEditingId(activePlaylist.id)}
-                      className="mb-4"
-                    />
-                  ) : (
-                    <div className="mb-3 px-1">
-                      <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#1DB954]">
-                        {view.kind === "liked" ? t("collection") : t("library")}
-                      </p>
-                      <h1 className="mt-1 truncate text-2xl font-black tracking-tight">
-                        {heading}
-                      </h1>
-                      <p className="mt-1 text-xs text-[#B3B3B3]">
-                        {formatTracksInList(language, tracks.length)}
-                      </p>
-                    </div>
-                  )}
-
-                  <input
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder={t("searchPlaceholder")}
-                    className="w-full rounded-full border border-white/10 bg-[#242424]/85 px-3.5 py-2 text-sm text-white outline-none transition-all duration-300 placeholder:text-[#717171] focus:border-[#1DB954]/60 focus:ring-2 focus:ring-[#1DB954]/15"
-                  />
-
-                  <div className="mt-3">
-                    <TrackList
-                      tracks={filtered}
-                      likedIds={likedIds}
-                      onToggleLike={onToggleLike}
-                      playlistId={
-                        view.kind === "playlist" && !query.trim()
-                          ? view.id
-                          : null
-                      }
-                      contextPlaylistId={view.kind === "playlist" ? view.id : null}
-                      onTracksChanged={onScanResult}
-                    />
-                  </div>
-                </>
+                <span className="text-6xl text-[#B3B3B3]">♪</span>
               )}
+            </div>
+            <div className="w-full text-center">
+              <div className="truncate text-xl font-bold">
+                {currentTrack?.title ?? t("trackNotSelected")}
+              </div>
+              <div className="mt-1 truncate text-sm text-[#B3B3B3]">
+                {currentTrack?.artist ?? ""}
+              </div>
+            </div>
+            <div className="w-full">
+              <SeekMini />
             </div>
           </div>
         </div>
-      </div>
+      )}
 
       <SettingsModal
         open={settingsOpen}
@@ -305,17 +465,17 @@ function SeekMini() {
 
   return (
     <div className="flex items-center gap-3">
-      <button onClick={prev} aria-label={t("prevTrack")} className="text-lg text-[#B3B3B3]">
+      <button onClick={prev} aria-label={t("prevTrack")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg text-[#B3B3B3]">
         ⏮
       </button>
       <button
         onClick={togglePlay}
         aria-label={t("playPauseAria")}
-        className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-black"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-black"
       >
         {isPlaying ? "❚❚" : "▶"}
       </button>
-      <button onClick={next} aria-label={t("nextTrack")} className="text-lg text-[#B3B3B3]">
+      <button onClick={next} aria-label={t("nextTrack")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg text-[#B3B3B3]">
         ⏭
       </button>
       <input

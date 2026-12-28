@@ -3,7 +3,12 @@ import { open } from "@tauri-apps/plugin-dialog";
 import type { Track, Playlist, ScannerResult } from "../types/music";
 
 export const api = {
-  scanFolder: (path: string) => invoke<ScannerResult>("scan_folder", { path }),
+  scanFolder: (path: string, minDurationSec?: number | null) =>
+    invoke<ScannerResult>("scan_folder", {
+      path,
+      minDurationSec: minDurationSec ?? null,
+    }),
+  getDefaultMinDuration: () => invoke<number>("get_default_min_duration"),
   getTracks: (query?: string, limit?: number, offset?: number) =>
     invoke<Track[]>("get_tracks", {
       query: query ?? null,

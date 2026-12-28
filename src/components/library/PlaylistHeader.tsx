@@ -4,6 +4,7 @@ import { assetUrl } from "../../services/api";
 import { useTheme } from "../../contexts/ThemeContext";
 import { withAlpha } from "../../utils/color";
 import { useBlacklist } from "../../utils/blacklist";
+import { useIsMobile } from "../../hooks/useIsMobile";
 import { EqualizerBars } from "../common/EqualizerBars";
 import { useI18n } from "../../i18n/I18nContext";
 import { formatTotalDuration, formatTrackCount } from "../../i18n/translations";
@@ -45,6 +46,7 @@ export function PlaylistHeader({
   const { t, language } = useI18n();
   const { mode, effectiveAccent } = useTheme();
   const { hiddenPlaylistIds, togglePlaylistHidden } = useBlacklist();
+  const isMobile = useIsMobile();
   const isHidden = hiddenPlaylistIds.includes(playlist.id);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -114,7 +116,7 @@ export function PlaylistHeader({
             onClick={onEdit}
             title={t("customizePlaylist")}
             aria-label={t("customizePlaylist")}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-black/20 text-white/60 backdrop-blur-sm transition-all duration-300 hover:scale-105 hover:border-white/25 hover:bg-white/10 hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-black/20 text-white/60 backdrop-blur-sm transition-all duration-300 hover:scale-105 hover:border-white/25 hover:bg-white/10 hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 md:h-9 md:w-9"
           >
             <PencilIcon className="h-4 w-4" />
           </button>
@@ -127,7 +129,7 @@ export function PlaylistHeader({
               aria-label={t("playlistActions")}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
-              className={`flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-sm transition-all duration-300 hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+              className={`flex h-11 w-11 items-center justify-center rounded-full border backdrop-blur-sm transition-all duration-300 hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 md:h-9 md:w-9 ${
                 menuOpen
                   ? "border-white/25 bg-white/15 text-white"
                   : "border-white/10 bg-black/20 text-white/60 hover:border-white/25 hover:bg-white/10 hover:text-white"
@@ -149,7 +151,7 @@ export function PlaylistHeader({
                     setMenuOpen(false);
                     openCoverEditor();
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#D6D6D6] transition-colors duration-200 hover:bg-white/10 hover:text-white"
+                  className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#D6D6D6] transition-colors duration-200 hover:bg-white/10 hover:text-white md:min-h-0"
                 >
                   <CameraIcon className="h-4 w-4 text-[#8a8a8a]" />
                   {t("changeAppearance")}
@@ -161,12 +163,12 @@ export function PlaylistHeader({
                     setMenuOpen(false);
                     onEdit();
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#D6D6D6] transition-colors duration-200 hover:bg-white/10 hover:text-white"
+                  className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#D6D6D6] transition-colors duration-200 hover:bg-white/10 hover:text-white md:min-h-0"
                 >
                   <PencilIcon className="h-4 w-4 text-[#8a8a8a]" />
                   {t("rename")}
                 </button>
-                {kind === "playlist" && (
+                {kind === "playlist" && !isMobile && (
                   <>
                     <div className="my-1 h-px bg-white/5" />
                     <button
@@ -177,7 +179,7 @@ export function PlaylistHeader({
                         togglePlaylistHidden(playlist.id);
                         setMenuOpen(false);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#D6D6D6] transition-colors duration-200 hover:bg-white/10 hover:text-white"
+                      className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#D6D6D6] transition-colors duration-200 hover:bg-white/10 hover:text-white md:min-h-0"
                     >
                       <EyeOffIcon className="h-4 w-4 text-[#8a8a8a]" />
                       <span className="flex-1">{t("blacklisted")}</span>

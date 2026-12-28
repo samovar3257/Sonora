@@ -9,6 +9,42 @@ use crate::scanner;
 use crate::scanner::metadata::parse_file;
 use crate::state::AppState;
 
+/// Минимальная длительность трека по умолчанию (в секундах).
+/// На Android отсекаем короткие звуки/уведомления, на ПК фильтр выключен.
+#[cfg(desktop)]
+pub const DEFAULT_MIN_DURATION_SEC: u32 = 0;
+#[cfg(not(desktop))]
+pub const DEFAULT_MIN_DURATION_SEC: u32 = 30;
+
+/// Значение по умолчанию для команды `get_default_min_duration`.
+pub fn default_min_duration_sec() -> u32 {
+    DEFAULT_MIN_DURATION_SEC
+}
+
+/// Папки на мобильных устройствах, которые не являются музыкальной библиотекой.
+#[cfg(not(desktop))]
+const IGNORED_SYSTEM_DIRS: [&str; 5] = [
+    "notifications",
+    "ringtones",
+    "alarms",
+    "whatsapp audio",
+    "telegram audio",
+];
+
+/// true, если путь лежит внутри одной из системных папок
+/// (`Notifications`, `Ringtones`, `Alarms`, `WhatsApp Audio`, `Telegram Audio`).
+#[cfg(not(desktop))]
+fn is_ignored_system_path(root: &Path, path: &Path) -> bool {
+    let relative = path.strip_prefix(root).unwrap_or(path);
+    relative.components().any(|component| {
+        let name = component.as_os_str().to_string_lossy();
+        let name = name.trim();
+        IGNORED_SYSTEM_DIRS
+            .iter()
+            .any(|ignored| name.eq_ignore_ascii_case(ignored))
+    })
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ScannedFileError {
     pub path: String,
@@ -38,17 +74,84 @@ fn subfolder_name(root: &Path, path: &Path) -> Option<String> {
     }
 }
 
+/// Удаляет из БД треки под `root`, не прошедшие фильтр сканирования:
+/// слишком короткие и (на мобильных) лежащие в системных папках.
+fn remove_filtered_tracks(
+    conn: &rusqlite::Connection,
+    root: &Path,
+    min_duration_ms: i64,
+) -> AppResult<u32> {
+    let root_key = root
+        .to_string_lossy()
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_lowercase();
+    let prefix = format!("{root_key}/");
+
+    let mut filtered: Vec<(i64, String)> = Vec::new();
+    {
+        let mut stmt = conn.prepare("SELECT id, path, duration_ms FROM tracks")?;
+        let rows = stmt.query_map([], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, Option<i64>>(2)?,
+            ))
+        })?;
+
+        for row in rows {
+            let (id, path, duration_ms) = row?;
+            let path_norm = path.replace('\\', "/");
+            let path_lc = path_norm.to_lowercase();
+            if path_lc != root_key && !path_lc.starts_with(&prefix) {
+                continue;
+            }
+
+            let too_short = min_duration_ms > 0
+                && duration_ms
+                    .map(|duration| duration < min_duration_ms)
+                    .unwrap_or(false);
+
+            #[cfg(not(desktop))]
+            let in_system_dir = is_ignored_system_path(root, Path::new(&path_norm));
+            #[cfg(desktop)]
+            let in_system_dir = false;
+
+            if too_short || in_system_dir {
+                filtered.push((id, path));
+            }
+        }
+    }
+
+    for (id, path) in &filtered {
+        db::tracks::delete_by_id(conn, *id)?;
+        eprintln!("[scanner] filtered out: {}", path);
+    }
+
+    Ok(filtered.len() as u32)
+}
+
 /// Scans a folder, parses each supported audio file and persists the tracks in the database.
 /// Individual file errors are collected, not propagated.
+///
+/// `min_duration_sec` — минимальная длительность трека в секундах: файлы короче
+/// пропускаются, а уже сохранённые в БД под `root` удаляются. На мобильных
+/// дополнительно игнорируются системные папки уведомлений/звонков/мессенджеров.
 ///
 /// Side effects:
 /// - auto-creates a playlist per immediate subfolder of `root` (named after the subfolder)
 ///   and links every track inside that subfolder into it;
 /// - backfills a missing `album` tag with the subfolder name;
 /// - removes duplicate tracks and stale rows (files that no longer exist under `root`).
-pub fn scan_folder(app_data_dir: &Path, root: &Path, state: &AppState) -> AppResult<ScannerResult> {
+pub fn scan_folder(
+    app_data_dir: &Path,
+    root: &Path,
+    state: &AppState,
+    min_duration_sec: u32,
+) -> AppResult<ScannerResult> {
     let root = scanner::normalize_path(root);
     let files = scanner::collect_audio_files(&root)?;
+    let min_duration_ms = i64::from(min_duration_sec) * 1000;
 
     let covers_dir = app_data_dir.join("covers");
     std::fs::create_dir_all(&covers_dir).ok();
@@ -70,8 +173,15 @@ pub fn scan_folder(app_data_dir: &Path, root: &Path, state: &AppState) -> AppRes
     let mut parsed: Vec<(PathBuf, Option<String>, TrackMetadata, Option<i64>, Option<i64>)> = Vec::new();
 
     for file in &files {
-        result.scanned += 1;
         let path = scanner::normalize_path(file);
+
+        // На мобильных не заходим в системные папки уведомлений и мессенджеров.
+        #[cfg(not(desktop))]
+        if is_ignored_system_path(&root, &path) {
+            continue;
+        }
+
+        result.scanned += 1;
 
         let file_meta = std::fs::metadata(&path).ok();
         let mtime_ms = file_meta.as_ref()
@@ -95,6 +205,16 @@ pub fn scan_folder(app_data_dir: &Path, root: &Path, state: &AppState) -> AppRes
 
         match parse_file(&path, &covers_dir) {
             Ok(mut meta) => {
+                // Отсекаем короткие звуки (уведомления, рингтоны, голосовые заметки).
+                if min_duration_ms > 0
+                    && meta
+                        .duration_ms
+                        .map(|duration| duration < min_duration_ms)
+                        .unwrap_or(false)
+                {
+                    continue;
+                }
+
                 let subfolder = subfolder_name(&root, &path);
 
                 // Backfill an empty/whitespace album tag with the subfolder name.
@@ -170,6 +290,17 @@ pub fn scan_folder(app_data_dir: &Path, root: &Path, state: &AppState) -> AppRes
                 error: e.to_string(),
             }),
         }
+    }
+
+    // Remove tracks under `root` that no longer pass the filter (too short or
+    // inside ignored system folders). Needed because unchanged files are
+    // skipped above and would otherwise stay in the database forever.
+    if let Err(e) = remove_filtered_tracks(&conn, &root, min_duration_ms) {
+        eprintln!("[scanner] remove_filtered_tracks failed: {}", e);
+        result.errors.push(ScannedFileError {
+            path: String::new(),
+            error: format!("remove filtered tracks failed: {}", e),
+        });
     }
 
     // Normalize paths, remove duplicated rows (keep lowest id per normalized

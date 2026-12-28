@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Playlist, PlaylistMetaUpdate, Track } from "./types/music";
 import { api } from "./services/api";
 import { PlayerProvider } from "./contexts/PlayerContext";
@@ -6,8 +6,15 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import { DesktopLayout } from "./components/desktop/DesktopLayout";
 import type { View } from "./components/desktop/DesktopLayout";
 import { MobileLayout } from "./components/mobile/MobileLayout";
+import { useIsMobile } from "./hooks/useIsMobile";
+import {
+  AUTO_SCAN_COOLDOWN_MS,
+  loadLibraryFolder,
+  loadMinDuration,
+} from "./utils/library";
 
 export default function App() {
+  const isMobile = useIsMobile();
   const [view, setView] = useState<View>({ kind: "all" });
   const [tracks, setTracks] = useState<Track[]>([]);
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
@@ -63,6 +70,45 @@ export default function App() {
     loadLibraryCount();
     loadTracks(view);
   }, [loadPlaylists, loadLikedIds, loadLibraryCount, loadTracks, view]);
+
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+  const autoScanInFlightRef = useRef(false);
+  const lastAutoScanAtRef = useRef(0);
+
+  /* Мобильные: при возврате в приложение (например, после скачивания трека
+     в браузере или мессенджере) фоново пересканируем выбранную папку
+     медиатеки. Не чаще одного раза в AUTO_SCAN_COOLDOWN_MS (5 секунд). */
+  useEffect(() => {
+    if (!isMobile) return;
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== "visible") return;
+      const folder = loadLibraryFolder();
+      if (!folder) return;
+      if (autoScanInFlightRef.current) return;
+      const now = Date.now();
+      if (now - lastAutoScanAtRef.current < AUTO_SCAN_COOLDOWN_MS) return;
+
+      lastAutoScanAtRef.current = now;
+      autoScanInFlightRef.current = true;
+      void api
+        .scanFolder(folder, loadMinDuration())
+        .then(() => {
+          refreshRef.current();
+        })
+        .catch(() => {
+          /* ошибки фонового сканирования не показываем пользователю */
+        })
+        .finally(() => {
+          autoScanInFlightRef.current = false;
+        });
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () =>
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [isMobile]);
 
   const updatePlaylistMeta = useCallback(async (payload: PlaylistMetaUpdate) => {
     const updated = await api.updatePlaylist(

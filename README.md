@@ -1,7 +1,7 @@
 # Sonora
 
 <p align="center">
-  <strong>A fast, offline desktop music player built with Rust, Tauri v2, and React.</strong><br/>
+  <strong>A fast, offline music player built with Rust, Tauri v2, and React.</strong><br/>
   Local library · Adaptive cover gradients · System tray · Discord Rich Presence · RU / EN
 </p>
 
@@ -38,6 +38,26 @@ Built with:
 Grab the latest portable `.exe` from **[GitHub Releases](../../releases/latest)** — no installation required, just run it.
 
 > On first launch, open **Settings → Library** and choose a folder with your music.
+
+## Windows: launch quirks
+
+- **SmartScreen warning on first launch** — the portable `sonora.exe` distributed from GitHub is not signed with a paid commercial EV Code Signing certificate. On first launch, Windows SmartScreen shows a warning («Система Windows защитила ваш компьютер» / “Windows protected your PC”). Click **«Подробнее» → «Выполнить в любом случае»** (“More info” → “Run anyway”).
+- **Closing the window minimizes to the system tray** — clicking the close button does not quit the app; it minimizes it to the tray so playback continues in the background. To quit completely, right-click the tray icon → **«Выход»** (“Quit”).
+- **Discord Rich Presence** only works while the desktop Discord client is running with the same administrator privilege level as Sonora.
+
+## Android build (.apk)
+
+The Android build targets Android 10+ and ships as a signed portable `.apk` — no store release. Highlights of the mobile build:
+
+- **Swipe-out side menu** — swipe from the left screen edge to open the side menu.
+- **Background media notification** — a full-featured system media notification in the notification shade (track, album, playback controls) keeps playback going in the background.
+- **Automatic rescan on return** — the library refreshes itself when you return to the app.
+- **Short-sound filtering** — short tones/ringtones (< 30 s) are filtered out automatically (mobile default).
+
+### First launch on Android 10+
+
+- Allow storage / file access when prompted (or in **Settings → Apps → Sonora → Permissions → Storage**).
+- In the player settings, choose the `/storage/emulated/0/Music` or `/storage/emulated/0/Download` folder.
 
 ## Development
 

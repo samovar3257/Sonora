@@ -34,8 +34,27 @@ import {
 } from "./icons";
 import { useI18n } from "../../i18n/I18nContext";
 import type { TranslationKey } from "../../i18n/translations";
+import { useIsMobile } from "../../hooks/useIsMobile";
+import {
+  folderDisplayName,
+  loadLibraryFolder,
+  loadMinDuration,
+  MIN_DURATION_MAX_SEC,
+  saveLibraryFolder,
+  saveMinDuration,
+} from "../../utils/library";
 
 type SettingsTab = "library" | "appearance" | "system";
+
+/** Стандартная папка музыки на Android (значение по умолчанию в мобильной версии). */
+const ANDROID_MUSIC_DIR = "/storage/emulated/0/Music";
+
+/** Быстрые пресеты папок для Android. */
+const ANDROID_PRESET_FOLDERS: { path: string; labelKey: TranslationKey }[] = [
+  { path: "/storage/emulated/0/Music", labelKey: "androidPresetMusic" },
+  { path: "/storage/emulated/0/Download", labelKey: "androidPresetDownload" },
+  { path: "/storage/emulated/0", labelKey: "androidPresetStorage" },
+];
 
 interface SettingsModalProps {
   open: boolean;
@@ -79,6 +98,7 @@ export function SettingsModal({
   onScanResult,
 }: SettingsModalProps) {
   const { t, language, setLanguage } = useI18n();
+  const isMobile = useIsMobile();
   const [mounted, setMounted] = useState(open);
   const [visible, setVisible] = useState(open);
   const [tab, setTab] = useState<SettingsTab>("library");
@@ -86,7 +106,16 @@ export function SettingsModal({
   const [scanning, setScanning] = useState(false);
   const [scanResult, setScanResult] = useState<ScannerResult | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
-  const [lastFolder, setLastFolder] = useState<string | null>(null);
+  const [lastFolder, setLastFolder] = useState<string | null>(() => {
+    const stored = loadLibraryFolder();
+    return stored ? folderDisplayName(stored) : null;
+  });
+  const [minDuration, setMinDuration] = useState<number | null>(() =>
+    loadMinDuration(),
+  );
+  const [mobilePath, setMobilePath] = useState<string>(
+    () => loadLibraryFolder() ?? ANDROID_MUSIC_DIR,
+  );
   const [progress, setProgress] = useState(0);
   const [elapsed, setElapsed] = useState(0);
 
@@ -120,6 +149,26 @@ export function SettingsModal({
   const discordSettings = useDiscordSettings();
   const [libraryTracks, setLibraryTracks] = useState<Track[]>([]);
   const [allPlaylists, setAllPlaylists] = useState<Playlist[]>([]);
+
+  /* Если порог ещё не сохранён, показываем платформенный default
+     (30 секунд на Android, 0 на ПК). */
+  useEffect(() => {
+    if (!open || minDuration !== null) return;
+    let cancelled = false;
+    api
+      .getDefaultMinDuration()
+      .then((value) => {
+        if (!cancelled) setMinDuration((current) => current ?? value);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setMinDuration((current) => current ?? (isMobile ? 30 : 0));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, minDuration, isMobile]);
 
   /* Подгружаем названия треков и плейлистов для списка чёрного списка */
   useEffect(() => {
@@ -183,6 +232,34 @@ export function SettingsModal({
     return () => window.clearInterval(id);
   }, [scanning]);
 
+  const scanPath = async (path: string) => {
+    setScanError(null);
+    // Запоминаем выбранную папку: по ней мобильная версия делает авто-обновление.
+    saveLibraryFolder(path);
+    setLastFolder(folderDisplayName(path));
+    setScanResult(null);
+    setScanning(true);
+
+    try {
+      // null — пусть бэкенд применит платформенное значение по умолчанию.
+      const result = await api.scanFolder(path, loadMinDuration());
+      setScanResult(result);
+      setProgress(100);
+      onScanResult();
+    } catch (error) {
+      setProgress(0);
+      const message =
+        typeof error === "string"
+          ? error
+          : error instanceof Error
+            ? error.message
+            : "";
+      setScanError(message || t("scanErrScan"));
+    } finally {
+      setScanning(false);
+    }
+  };
+
   const handleScan = async () => {
     setScanError(null);
 
@@ -195,23 +272,35 @@ export function SettingsModal({
     }
     if (!path) return;
 
-    setLastFolder(path.split(/[\\/]/).filter(Boolean).pop() ?? path);
-    setScanResult(null);
-    setScanning(true);
+    await scanPath(path);
+  };
 
-    try {
-      const result = await api.scanFolder(path);
-      setScanResult(result);
-      setProgress(100);
-      onScanResult();
-    } catch (error) {
-      setProgress(0);
-      setScanError(
-        error instanceof Error ? error.message : t("scanErrScan"),
-      );
-    } finally {
-      setScanning(false);
+  const handleMobileScan = () => {
+    if (scanning) return;
+    const path = mobilePath.trim();
+    if (!path) {
+      setScanResult(null);
+      setScanError(t("androidEmptyPath"));
+      return;
     }
+    void scanPath(path);
+  };
+
+  const handlePresetScan = (path: string) => {
+    if (scanning) return;
+    setMobilePath(path);
+    void scanPath(path);
+  };
+
+  const handleMinDurationChange = (raw: string) => {
+    if (raw.trim() === "") {
+      setMinDuration(0);
+      saveMinDuration(0);
+      return;
+    }
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return;
+    setMinDuration(saveMinDuration(parsed));
   };
 
   const handleResetBackground = () => {
@@ -260,6 +349,7 @@ export function SettingsModal({
             ? "translate-y-0 scale-100 opacity-100"
             : "translate-y-6 scale-[0.98] opacity-0 sm:translate-y-2"
         }`}
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <div className="relative shrink-0 overflow-hidden border-b border-white/5 px-5 pb-4 pt-5 sm:px-7 sm:pb-5 sm:pt-6">
           <div className="pointer-events-none absolute -right-20 -top-24 h-56 w-56 rounded-full bg-[#1DB954]/20 blur-3xl" />
@@ -326,7 +416,7 @@ export function SettingsModal({
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-5 pb-24 sm:px-7 sm:pt-6 sm:pb-24">
           {tab === "library" ? (
             <div
               key="library"
@@ -370,19 +460,133 @@ export function SettingsModal({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleScan}
-                  disabled={scanning}
-                  className="group mt-4 flex w-full items-center justify-center gap-2.5 rounded-full bg-[#1DB954] px-5 py-2.5 text-sm font-bold text-black shadow-[0_12px_30px_-12px_rgba(29,185,84,0.9)] transition-all duration-300 hover:scale-[1.01] hover:bg-[#1ed760] hover:shadow-[0_16px_36px_-12px_rgba(29,185,84,0.7)] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100"
-                >
-                  {scanning ? (
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-black/25 border-t-black" />
-                  ) : (
-                    <FolderPlusIcon className="h-4 w-4 transition-transform duration-300 group-hover:-translate-y-0.5" />
+                {isMobile && (
+                  <div className="mt-4 space-y-2.5">
+                    <label
+                      htmlFor="settings-android-path"
+                      className="block text-xs font-medium text-[#B3B3B3]"
+                    >
+                      {t("androidPathLabel")}
+                    </label>
+                    <input
+                      id="settings-android-path"
+                      type="text"
+                      inputMode="url"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      value={mobilePath}
+                      onChange={(event) => setMobilePath(event.target.value)}
+                      placeholder={ANDROID_MUSIC_DIR}
+                      disabled={scanning}
+                      className="h-11 w-full rounded-xl border border-white/10 bg-[#242424] px-3.5 text-sm text-white outline-none transition-colors placeholder:text-[#666] focus:border-[#1DB954]/60 focus:ring-2 focus:ring-[#1DB954]/15 disabled:opacity-60"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={handleMobileScan}
+                      disabled={scanning}
+                      className="flex min-h-11 w-full items-center justify-center gap-2.5 rounded-full bg-[#1DB954] px-5 py-2.5 text-sm font-bold text-black shadow-[0_12px_30px_-12px_rgba(29,185,84,0.9)] transition-all duration-300 hover:bg-[#1ed760] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {scanning ? (
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-black/25 border-t-black" />
+                      ) : (
+                        <MusicIcon className="h-4 w-4 shrink-0" />
+                      )}
+                      {scanning ? t("scanningEllipsis") : t("scanThisFolder")}
+                    </button>
+
+                    <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
+                      {ANDROID_PRESET_FOLDERS.map((preset) => (
+                        <button
+                          key={preset.path}
+                          type="button"
+                          onClick={() => handlePresetScan(preset.path)}
+                          disabled={scanning}
+                          title={preset.path}
+                          className="flex min-h-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-center text-[11px] font-medium leading-tight text-[#B3B3B3] transition-colors hover:border-[#1DB954]/40 hover:text-white active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {t(preset.labelKey)}
+                        </button>
+                      ))}
+                    </div>
+
+                    {scanError ? (
+                      <div
+                        role="alert"
+                        className="sonora-fade-in rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-300"
+                      >
+                        <p className="break-words">{scanError}</p>
+                        <p className="mt-1 text-[10px] leading-relaxed text-red-200/70">
+                          {t("androidPermissionHint")}
+                        </p>
+                      </div>
+                    ) : scanning ? (
+                      <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-center text-xs text-[#B3B3B3]">
+                        {t("scanningLibrary")}
+                      </p>
+                    ) : scanResult ? (
+                      <p className="sonora-fade-in rounded-xl border border-[#1DB954]/20 bg-[#1DB954]/[0.08] px-3 py-2 text-center text-xs font-medium text-[#3be97a]">
+                        {t("foundTracks", { n: scanResult.scanned })}
+                      </p>
+                    ) : null}
+                  </div>
+                )}
+
+                {!isMobile && (
+                  <button
+                    type="button"
+                    onClick={handleScan}
+                    disabled={scanning}
+                    className="group mt-4 flex min-h-11 w-full items-center justify-center gap-2.5 rounded-full bg-[#1DB954] px-5 py-2.5 text-sm font-bold text-black shadow-[0_12px_30px_-12px_rgba(29,185,84,0.9)] transition-all duration-300 hover:scale-[1.01] hover:bg-[#1ed760] hover:shadow-[0_16px_36px_-12px_rgba(29,185,84,0.7)] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100"
+                  >
+                    {scanning ? (
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-black/25 border-t-black" />
+                    ) : (
+                      <FolderPlusIcon className="h-4 w-4 transition-transform duration-300 group-hover:-translate-y-0.5" />
+                    )}
+                    {scanning ? t("scanningEllipsis") : t("chooseMusicFolder")}
+                  </button>
+                )}
+
+                <div className="mt-4 rounded-xl border border-white/5 bg-black/20 px-3.5 py-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <label
+                      htmlFor="settings-min-duration"
+                      className="min-w-0"
+                    >
+                      <span className="block text-xs font-medium text-white">
+                        {t("minDurationLabel")}
+                      </span>
+                      <span className="mt-0.5 block text-[10px] leading-relaxed text-[#8a8a8a]">
+                        {t("minDurationHint")}
+                      </span>
+                    </label>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <input
+                        id="settings-min-duration"
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={MIN_DURATION_MAX_SEC}
+                        step={5}
+                        value={minDuration ?? ""}
+                        onChange={(event) =>
+                          handleMinDurationChange(event.target.value)
+                        }
+                        className="h-11 w-20 rounded-xl border border-white/10 bg-[#242424] px-3 text-right text-sm font-semibold tabular-nums text-white outline-none transition-colors focus:border-[#1DB954]/60 focus:ring-2 focus:ring-[#1DB954]/15"
+                      />
+                      <span className="text-[11px] text-[#8a8a8a]">
+                        {t("secondsUnit")}
+                      </span>
+                    </div>
+                  </div>
+                  {isMobile && (
+                    <p className="mt-2 text-[10px] leading-relaxed text-[#717171]">
+                      {t("ignoredFoldersHint")}
+                    </p>
                   )}
-                  {scanning ? t("scanningEllipsis") : t("chooseMusicFolder")}
-                </button>
+                </div>
 
                 {lastFolder && !scanning && (
                   <p className="mt-2.5 truncate text-center text-[11px] text-[#717171]">
@@ -456,7 +660,7 @@ export function SettingsModal({
                   </div>
                 )}
 
-                {scanError && (
+                {scanError && !isMobile && (
                   <p
                     role="alert"
                     className="sonora-fade-in mt-3 rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-300"
@@ -472,6 +676,15 @@ export function SettingsModal({
                   {t("formatsHint")}
                 </p>
               </div>
+
+              {isMobile && (
+                <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-[#1DB954]/15 bg-[#1DB954]/[0.05] px-3.5 py-3">
+                  <MusicIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#1DB954]" />
+                  <p className="text-[11px] leading-relaxed text-[#8a8a8a]">
+                    {t("autoScanHint")}
+                  </p>
+                </div>
+              )}
             </div>
           ) : tab === "appearance" ? (
             <div
@@ -734,69 +947,73 @@ export function SettingsModal({
                 </div>
               </section>
 
-              <section className="mt-6">
-                <SectionTitle
-                  title={t("trayTitle")}
-                  hint={t("trayHint")}
-                />
-                <div className="mt-3">
-                  <ToggleRow
-                    label={t("trayCloseLabel")}
-                    hint={t("trayCloseHint")}
-                    checked={trayClose}
-                    onChange={saveTrayClose}
-                  />
-                </div>
-              </section>
+              {!isMobile && (
+                <>
+                  <section className="mt-6">
+                    <SectionTitle
+                      title={t("trayTitle")}
+                      hint={t("trayHint")}
+                    />
+                    <div className="mt-3">
+                      <ToggleRow
+                        label={t("trayCloseLabel")}
+                        hint={t("trayCloseHint")}
+                        checked={trayClose}
+                        onChange={saveTrayClose}
+                      />
+                    </div>
+                  </section>
 
-              <section className="mt-6">
-                <SectionTitle
-                  title={t("discordTitle")}
-                  hint={t("discordHint")}
-                />
-                <div className="mt-3 space-y-2.5">
-                  <ToggleRow
-                    label={t("discordToggleLabel")}
-                    hint={t("discordToggleHint")}
-                    checked={discordSettings.enabled}
-                    onChange={setDiscordEnabled}
-                  />
-                </div>
-              </section>
+                  <section className="mt-6">
+                    <SectionTitle
+                      title={t("discordTitle")}
+                      hint={t("discordHint")}
+                    />
+                    <div className="mt-3 space-y-2.5">
+                      <ToggleRow
+                        label={t("discordToggleLabel")}
+                        hint={t("discordToggleHint")}
+                        checked={discordSettings.enabled}
+                        onChange={setDiscordEnabled}
+                      />
+                    </div>
+                  </section>
 
-              <section className="mt-6">
-                <div className="flex items-start justify-between gap-3">
-                  <SectionTitle
-                    title={t("blacklistTitle")}
-                    hint={t("blacklistHint")}
-                  />
-                  <span className="mt-0.5 shrink-0 rounded-full bg-white/5 px-2.5 py-1 text-[10px] font-semibold tabular-nums text-[#9a9a9a] ring-1 ring-inset ring-white/5">
-                    {hiddenTrackEntries.length + hiddenPlaylistEntries.length}
-                  </span>
-                </div>
+                  <section className="mt-6">
+                    <div className="flex items-start justify-between gap-3">
+                      <SectionTitle
+                        title={t("blacklistTitle")}
+                        hint={t("blacklistHint")}
+                      />
+                      <span className="mt-0.5 shrink-0 rounded-full bg-white/5 px-2.5 py-1 text-[10px] font-semibold tabular-nums text-[#9a9a9a] ring-1 ring-inset ring-white/5">
+                        {hiddenTrackEntries.length + hiddenPlaylistEntries.length}
+                      </span>
+                    </div>
 
-                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <BlacklistGroup
-                    icon={<MusicIcon className="h-4 w-4" />}
-                    title={t("tracks")}
-                    items={hiddenTrackEntries}
-                    emptyText={t("noHiddenTracks")}
-                    onRemove={removeTrackFromBlacklist}
-                  />
-                  <BlacklistGroup
-                    icon={<NoteIcon className="h-4 w-4" />}
-                    title={t("playlists")}
-                    items={hiddenPlaylistEntries}
-                    emptyText={t("noHiddenPlaylists")}
-                    onRemove={removePlaylistFromBlacklist}
-                  />
-                </div>
-              </section>
+                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <BlacklistGroup
+                        icon={<MusicIcon className="h-4 w-4" />}
+                        title={t("tracks")}
+                        items={hiddenTrackEntries}
+                        emptyText={t("noHiddenTracks")}
+                        onRemove={removeTrackFromBlacklist}
+                      />
+                      <BlacklistGroup
+                        icon={<NoteIcon className="h-4 w-4" />}
+                        title={t("playlists")}
+                        items={hiddenPlaylistEntries}
+                        emptyText={t("noHiddenPlaylists")}
+                        onRemove={removePlaylistFromBlacklist}
+                      />
+                    </div>
+                  </section>
+                </>
+              )}
             </div>
           )}
         </div>
 
-        <div className="flex shrink-0 items-center justify-between gap-4 border-t border-white/5 bg-black/20 px-5 py-3 sm:px-7">
+        <div className="flex shrink-0 items-center justify-between gap-4 border-t border-white/5 bg-black/20 px-5 py-3 sm:px-7" style={{ paddingBottom: "max(env(safe-area-inset-bottom), 48px)" }}>
           <p className="text-[11px] text-white/35">
             {t("settingsAutosave")}
           </p>

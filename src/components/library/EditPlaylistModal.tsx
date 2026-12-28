@@ -4,6 +4,7 @@ import { assetUrl, pickImage } from "../../services/api";
 import { useTheme } from "../../contexts/ThemeContext";
 import { withAlpha } from "../../utils/color";
 import { useBlacklist } from "../../utils/blacklist";
+import { useIsMobile } from "../../hooks/useIsMobile";
 import { useI18n } from "../../i18n/I18nContext";
 import {
   CameraIcon,
@@ -47,6 +48,7 @@ export function EditPlaylistModal({
   const { effectiveAccent } = useTheme();
   const accent = effectiveAccent || "#1DB954";
   const { hiddenPlaylistIds, togglePlaylistHidden } = useBlacklist();
+  const isMobile = useIsMobile();
   const playlistHidden = playlist ? hiddenPlaylistIds.includes(playlist.id) : false;
 
   /* Плавное появление / исчезновение */
@@ -198,7 +200,7 @@ export function EditPlaylistModal({
         </div>
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6 sm:py-6">
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-5 pb-24 sm:px-6 sm:pt-6 sm:pb-6">
             <div className="grid gap-5 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-6">
               <div>
                 <div className="group/cover relative aspect-square w-full overflow-hidden rounded-2xl shadow-2xl ring-1 ring-inset ring-white/10 transition-all duration-300 hover:ring-white/25">
@@ -301,7 +303,7 @@ export function EditPlaylistModal({
                   />
                 </label>
 
-                {kind === "playlist" && playlist && (
+                {kind === "playlist" && playlist && !isMobile && (
                   <div className="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[0.02] px-3.5 py-2.5">
                     <span className="flex min-w-0 items-center gap-2.5">
                       <EyeOffIcon className="h-4 w-4 shrink-0 text-[#8a8a8a]" />
@@ -352,7 +354,7 @@ export function EditPlaylistModal({
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-white/5 bg-black/20 px-5 py-3 sm:px-6">
+          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-white/5 bg-black/20 px-5 pt-3 pb-[max(env(safe-area-inset-bottom),48px)] sm:px-6 sm:pb-3">
             <button
               type="button"
               onClick={onClose}

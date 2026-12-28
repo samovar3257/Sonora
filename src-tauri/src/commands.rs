@@ -1,8 +1,12 @@
+#[cfg(desktop)]
 use std::fs::{File, OpenOptions};
+#[cfg(desktop)]
 use std::io::{Read, Write};
 use std::path::Path;
+#[cfg(desktop)]
 use std::sync::Mutex;
 
+#[cfg(desktop)]
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, State};
 
@@ -14,6 +18,7 @@ use crate::state::AppState;
 #[tauri::command]
 pub async fn scan_folder(
     path: String,
+    min_duration_sec: Option<u32>,
     app_handle: AppHandle,
 ) -> AppResult<ScannerResult> {
     let app_data_dir = app_handle
@@ -21,13 +26,24 @@ pub async fn scan_folder(
         .app_data_dir()
         .map_err(|e| AppError::Other(format!("failed to resolve app data directory: {e}")))?;
 
+    // Если настройка не передана, используем платформенное значение по умолчанию:
+    // 30 секунд на Android, 0 (без фильтра) на ПК.
+    let min_duration_sec =
+        min_duration_sec.unwrap_or_else(service::scanner::default_min_duration_sec);
+
     let root = Path::new(&path).to_path_buf();
     tauri::async_runtime::spawn_blocking(move || {
         let state = app_handle.state::<AppState>();
-        service::scanner::scan_folder(&app_data_dir, &root, &state)
+        service::scanner::scan_folder(&app_data_dir, &root, &state, min_duration_sec)
     })
     .await
     .map_err(|e| AppError::Other(format!("scan task failed: {e}")))?
+}
+
+/// Значение по умолчанию для настройки «минимальная длительность трека».
+#[tauri::command]
+pub fn get_default_min_duration() -> u32 {
+    service::scanner::default_min_duration_sec()
 }
 
 #[tauri::command]
@@ -136,16 +152,19 @@ pub fn update_track_metadata(
 }
 
 /// Встроенный Application ID Sonora для Discord Rich Presence.
+#[cfg(desktop)]
 const DEFAULT_DISCORD_APP_ID: &str = "1586999172790493196";
 
 /// Прямой клиент Discord IPC через Windows Named Pipe (`\\.\pipe\discord-ipc-N`).
 /// Держит `File` открытым и обязательно вычитывает ответный фрейм на каждый запрос
 /// (включая `READY` после handshake), иначе Discord закрывает канал с `os error 232`.
+#[cfg(desktop)]
 pub struct DiscordPipe {
     file: File,
     app_id: String,
 }
 
+#[cfg(desktop)]
 impl DiscordPipe {
     fn connect(app_id: &str) -> Result<Self, Box<dyn std::error::Error>> {
         let mut file = None;
@@ -233,14 +252,17 @@ impl DiscordPipe {
     }
 }
 
+#[cfg(desktop)]
 fn next_nonce() -> String {
     use std::sync::atomic::{AtomicU64, Ordering};
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     format!("sonora-{}-{}", std::process::id(), COUNTER.fetch_add(1, Ordering::Relaxed))
 }
 
+#[cfg(desktop)]
 type DiscordIpcState = Mutex<Option<DiscordPipe>>;
 
+#[cfg(desktop)]
 #[tauri::command]
 pub fn update_discord_presence(
     app_id: String,
@@ -263,6 +285,7 @@ pub fn update_discord_presence(
     Ok(())
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 pub fn clear_discord_presence(
     app_id: Option<String>,
@@ -273,8 +296,39 @@ pub fn clear_discord_presence(
     Ok(())
 }
 
+#[cfg(not(desktop))]
+#[tauri::command]
+pub fn update_discord_presence(
+    app_id: String,
+    title: String,
+    artist: Option<String>,
+    is_playing: bool,
+    duration_sec: Option<i64>,
+    position_sec: Option<i64>,
+    censor_enabled: Option<bool>,
+) -> AppResult<()> {
+    let _ = (
+        app_id,
+        title,
+        artist,
+        is_playing,
+        duration_sec,
+        position_sec,
+        censor_enabled,
+    );
+    Ok(())
+}
+
+#[cfg(not(desktop))]
+#[tauri::command]
+pub fn clear_discord_presence(app_id: Option<String>) -> AppResult<()> {
+    let _ = app_id;
+    Ok(())
+}
+
 /// Discord RPC рвёт IPC-пайп, если `state` или `details` короче 2 символов.
 /// Пустое значение заменяем на fallback, однобуквенное дополняем пробелом.
+#[cfg(desktop)]
 fn normalize_activity_text(value: &str, fallback: &str) -> String {
     let trimmed = value.trim();
     let base = if trimmed.is_empty() { fallback } else { trimmed };
@@ -285,6 +339,7 @@ fn normalize_activity_text(value: &str, fallback: &str) -> String {
     }
 }
 
+#[cfg(desktop)]
 fn build_activity(state_text: &str, details_text: &str, start_sec: i64) -> Value {
     // Тип активности не задаём (стандартный Playing): Discord IPC часто
     // отклоняет Listening от сторонних Application ID.
@@ -302,6 +357,7 @@ fn build_activity(state_text: &str, details_text: &str, start_sec: i64) -> Value
     activity
 }
 
+#[cfg(desktop)]
 fn update_presence(
     state: &DiscordIpcState,
     app_id: String,
@@ -377,6 +433,7 @@ fn update_presence(
     Ok(())
 }
 
+#[cfg(desktop)]
 fn clear_presence(state: &DiscordIpcState) {
     let mut guard = match state.lock() {
         Ok(guard) => guard,
