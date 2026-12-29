@@ -68,6 +68,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const goNextRef = useRef<() => void>(() => {});
   const goPrevRef = useRef<() => void>(() => {});
   const currentTrackRef = useRef<Track | null>(null);
+  const seekRef = useRef<(seconds: number) => void>(() => {});
   const isPlayingRef = useRef(false);
 
   const readTrayClosePref = useCallback(() => {
@@ -330,13 +331,41 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       bridge.stopNotification();
       return;
     }
+    const audio = audioRef.current;
+    const durationMs = Math.max(0, Math.round((audio?.duration || duration || 0) * 1000));
+    const positionMs = Math.max(0, Math.round(currentTimeRef.current * 1000));
     bridge.updateNotification(
       currentTrack.title ?? "",
       currentTrack.artist ?? "",
       currentTrack.album ?? "",
       isPlaying,
       language,
+      durationMs,
+      positionMs,
+      currentTrack.cover_path ?? ""
     );
+  }, [currentTrack, isPlaying, language, duration]);
+
+  // Keep the notification's position fresh while playing
+  useEffect(() => {
+    const bridge = (window as any)?.AndroidMediaBridge;
+    if (!bridge || !currentTrack || !isPlaying) return;
+    const id = window.setInterval(() => {
+      const audio = audioRef.current;
+      const durationMs = Math.max(0, Math.round((audio?.duration || 0) * 1000));
+      const positionMs = Math.max(0, Math.round(currentTimeRef.current * 1000));
+      bridge.updateNotification(
+        currentTrack.title ?? "",
+        currentTrack.artist ?? "",
+        currentTrack.album ?? "",
+        true,
+        language,
+        durationMs,
+        positionMs,
+        currentTrack.cover_path ?? ""
+      );
+    }, 2000);
+    return () => window.clearInterval(id);
   }, [currentTrack, isPlaying, language]);
 
   // Android media notification - action events from native service
@@ -347,8 +376,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       else if (detail === "toggle") togglePlayRef.current();
       else if (detail === "next") goNextRef.current();
     };
+    const seekHandler = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      const ms = Number(detail);
+      if (!Number.isFinite(ms) || ms < 0) return;
+      seekRef.current(ms / 1000);
+    };
     window.addEventListener("sonora:media-action", handler);
-    return () => window.removeEventListener("sonora:media-action", handler);
+    window.addEventListener("sonora:media-seek", seekHandler);
+    return () => {
+      window.removeEventListener("sonora:media-action", handler);
+      window.removeEventListener("sonora:media-seek", seekHandler);
+    };
   }, []);
 
   // Tray listeners — events from lib.rs menu
@@ -426,6 +465,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     currentTimeRef.current = clamped;
     setCurrentTime(clamped);
   }, []);
+
+  seekRef.current = seek;
 
   const seekBy = useCallback((delta: number) => {
     const audio = audioRef.current;

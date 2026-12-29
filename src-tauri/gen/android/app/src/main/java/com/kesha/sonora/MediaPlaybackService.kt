@@ -6,22 +6,30 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.session.PlaybackState
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import android.support.v4.media.MediaMetadataCompat
+import android.support.v4.media.session.MediaSessionCompat
+import android.support.v4.media.session.PlaybackStateCompat
 
 /**
- * Фоновый сервис воспроизведения: держит PARTIAL_WAKE_LOCK (чтобы Android не
- * ограничивал работу WebView при сворачивании/залочении экрана) и показывает
- * постоянную уведомление с кнопками Prev/Play/Pause/Next.
+ * Р¤РѕРЅРѕРІС‹Р№ СЃРµСЂРІРёСЃ РІРѕСЃРїСЂРѕРёР·РІРµРґРµРЅРёСЏ: РґРµСЂР¶РёС‚ PARTIAL_WAKE_LOCK (С‡С‚РѕР±С‹ Android РЅРµ
+ * РѕРіСЂР°РЅРёС‡РёРІР°Р» СЂР°Р±РѕС‚Сѓ WebView РїСЂРё СЃРІРѕСЂР°С‡РёРІР°РЅРёРё/Р·Р°Р»РѕС‡РµРЅРёРё СЌРєСЂР°РЅР°) Рё РїРѕРєР°Р·С‹РІР°РµС‚
+ * СѓРІРµРґРѕРјР»РµРЅРёРµ-РјРµРґРёР°-РїР»РµРµСЂ: РѕР±Р»РѕР¶РєР° РЅР° РІРµСЃСЊ С„РѕРЅ, Р¶РёРІРѕР№ РїРѕР»Р·СѓРЅРѕРє РїСЂРѕРіСЂРµСЃСЃР°,
+ * РєРЅРѕРїРєРё РЅР° СЌРєСЂР°РЅРµ Р±Р»РѕРєРёСЂРѕРІРєРё Рё СѓРІРµРґРѕРјР»РµРЅРёСЏ.
  */
 class MediaPlaybackService : Service() {
 
   private val channelId = "sonora_playback"
   private val notificationId = 1001
   private var wakeLock: PowerManager.WakeLock? = null
+  private var mediaSession: MediaSessionCompat? = null
 
   companion object {
     private const val TAG = "MediaPlaybackService"
@@ -29,6 +37,31 @@ class MediaPlaybackService : Service() {
     const val ACTION_MEDIA_PREV = "com.kesha.sonora.action.MEDIA_PREV"
     const val ACTION_MEDIA_TOGGLE = "com.kesha.sonora.action.MEDIA_TOGGLE"
     const val ACTION_MEDIA_NEXT = "com.kesha.sonora.action.MEDIA_NEXT"
+  }
+
+  override fun onCreate() {
+    super.onCreate()
+    mediaSession = MediaSessionCompat(this, "SonoraMediaSession").apply {
+      setCallback(object : MediaSessionCompat.Callback() {
+        override fun onPlay() = MainActivity.dispatchMediaAction("play")
+        override fun onPause() = MainActivity.dispatchMediaAction("pause")
+        override fun onSkipToNext() = MainActivity.dispatchMediaAction("next")
+        override fun onSkipToPrevious() = MainActivity.dispatchMediaAction("prev")
+        override fun onSeekTo(pos: Long) {
+          MainActivity.dispatchMediaSeek(pos)
+        }
+      })
+      isActive = true
+    }
+  }
+
+  override fun onDestroy() {
+    super.onDestroy()
+    try { mediaSession?.isActive = false } catch (_: Exception) { }
+    mediaSession?.release()
+    mediaSession = null
+    stopWakeLock()
+    try { stopForeground(true) } catch (_: Exception) { }
   }
 
   override fun onBind(intent: Intent?): IBinder? = null
@@ -60,13 +93,19 @@ class MediaPlaybackService : Service() {
     val title = intent?.getStringExtra("title") ?: ""
     val artist = intent?.getStringExtra("artist") ?: ""
     val album = intent?.getStringExtra("album") ?: ""
+    val durationMs = intent?.getLongExtra("durationMs", 0L) ?: 0L
+    val positionMs = intent?.getLongExtra("positionMs", 0L) ?: 0L
     val isPlaying = intent?.getBooleanExtra("isPlaying", false) == true
     val lang = intent?.getStringExtra("lang") ?: "ru"
+    val coverUrl = intent?.getStringExtra("coverUrl")
+
+    val coverBitmap = decodeCover(coverUrl)
 
     createNotificationChannel()
     acquireWakeLock()
+    updateMediaSession(title, artist, album, durationMs, positionMs, isPlaying, coverBitmap)
 
-    val notification = buildNotification(title, artist, album, isPlaying, lang)
+    val notification = buildNotification(title, artist, album, isPlaying, lang, coverBitmap)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
       startForeground(
         notificationId,
@@ -80,12 +119,6 @@ class MediaPlaybackService : Service() {
     return START_STICKY
   }
 
-  override fun onDestroy() {
-    super.onDestroy()
-    stopWakeLock()
-    try { stopForeground(true) } catch (_: Exception) { }
-  }
-
   private fun acquireWakeLock() {
     if (wakeLock?.isHeld == true) return
     val pm = getSystemService(PowerManager::class.java) ?: return
@@ -94,7 +127,6 @@ class MediaPlaybackService : Service() {
       "SonoraMediaPlaybackService::wakelock"
     )
     try {
-      // Без тайм-аута — удерживаем до остановки сервиса.
       wakeLock?.acquire(-1)
     } catch (e: Exception) {
       Log.w(TAG, "wakelock acquire failed: $e")
@@ -113,12 +145,73 @@ class MediaPlaybackService : Service() {
     val manager = getSystemService(NotificationManager::class.java) ?: return
     val channel = NotificationChannel(
       channelId,
-      "Воспроизведение музыки",
+      "Р’РѕСЃРїСЂРѕРёР·РІРµРґРµРЅРёРµ РјСѓР·С‹РєРё",
       NotificationManager.IMPORTANCE_LOW
     )
-    channel.description = "Постоянное уведомление о воспроизведении музыки"
+    channel.description = "РџРѕСЃС‚РѕСЏРЅРЅРѕРµ СѓРІРµРґРѕРјР»РµРЅРёРµ Рѕ РІРѕСЃРїСЂРѕРёР·РІРµРґРµРЅРёРё РјСѓР·С‹РєРё"
     channel.setShowBadge(false)
     manager.createNotificationChannel(channel)
+  }
+
+  private fun decodeCover(coverUrl: String?): Bitmap? {
+    if (coverUrl.isNullOrBlank()) return null
+    return try {
+      when {
+        coverUrl.startsWith("data:", ignoreCase = true) -> {
+          val comma = coverUrl.indexOf(',')
+          if (comma < 0) return null
+          val bytes = android.util.Base64.decode(coverUrl.substring(comma + 1), android.util.Base64.DEFAULT)
+          BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        }
+        coverUrl.startsWith("http://", ignoreCase = true) || coverUrl.startsWith("https://", ignoreCase = true) -> null
+        else -> BitmapFactory.decodeFile(coverUrl)
+      }
+    } catch (_: Exception) {
+      null
+    }
+  }
+
+  private fun updateMediaSession(
+    title: String,
+    artist: String,
+    album: String,
+    durationMs: Long,
+    positionMs: Long,
+    isPlaying: Boolean,
+    coverBitmap: Bitmap?,
+  ) {
+    val session = mediaSession ?: return
+    try {
+      val meta = MediaMetadataCompat.Builder()
+        .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
+        .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, artist)
+        .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, album)
+        .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, durationMs)
+        .build()
+      session.setMetadata(meta)
+    } catch (e: Exception) {
+      Log.w(TAG, "setMetadata failed: $e")
+    }
+    try {
+      val state = PlaybackStateCompat.Builder()
+        .setActions(
+          PlaybackStateCompat.ACTION_PLAY or
+            PlaybackStateCompat.ACTION_PAUSE or
+            PlaybackStateCompat.ACTION_PLAY_PAUSE or
+            PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or
+            PlaybackStateCompat.ACTION_SKIP_TO_NEXT or
+            PlaybackStateCompat.ACTION_SEEK_TO
+        )
+        .setState(
+          if (isPlaying) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
+          positionMs,
+          1.0f
+        )
+        .build()
+      session.setPlaybackState(state)
+    } catch (e: Exception) {
+      Log.w(TAG, "setPlaybackState failed: $e")
+    }
   }
 
   private fun actionIntent(action: String): Intent {
@@ -127,14 +220,21 @@ class MediaPlaybackService : Service() {
     }
   }
 
-  private fun buildNotification(title: String, artist: String, album: String, isPlaying: Boolean, lang: String): android.app.Notification {
+  private fun buildNotification(
+    title: String,
+    artist: String,
+    album: String,
+    isPlaying: Boolean,
+    lang: String,
+    coverBitmap: Bitmap?,
+  ): android.app.Notification {
     val ru = lang.equals("ru", ignoreCase = true)
-    val unknownArtist = if (ru) "Неизвестный исполнитель" else "Unknown Artist"
-    val prevLabel = if (ru) "Назад" else "Prev"
-    val nextLabel = if (ru) "Вперёд" else "Next"
-    val toggleLabel = if (isPlaying) (if (ru) "Пауза" else "Pause") else (if (ru) "Играть" else "Play")
+    val unknownArtist = if (ru) "РќРµРёР·РІРµСЃС‚РЅС‹Р№ РёСЃРїРѕР»РЅРёС‚РµР»СЊ" else "Unknown Artist"
+    val prevLabel = if (ru) "РќР°Р·Р°Рґ" else "Prev"
+    val nextLabel = if (ru) "Р’РїРµСЂС‘Рґ" else "Next"
+    val toggleLabel = if (isPlaying) (if (ru) "РџР°СѓР·Р°" else "Pause") else (if (ru) "РРіСЂР°С‚СЊ" else "Play")
 
-    val subtitle = if (artist.isNotEmpty() && album.isNotEmpty()) "$artist • $album"
+    val subtitle = if (artist.isNotEmpty() && album.isNotEmpty()) "$artist \u2022 $album"
                    else if (artist.isNotEmpty()) artist
                    else unknownArtist
 
@@ -165,19 +265,26 @@ class MediaPlaybackService : Service() {
       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
+    val mediaStyle = androidx.media.app.NotificationCompat.MediaStyle()
+      .setShowActionsInCompactView(0, 1, 2)
+    mediaSession?.sessionToken?.let { mediaStyle.setMediaSession(it) }
+
     return NotificationCompat.Builder(this, channelId)
       .setContentTitle(title.ifEmpty { "Sonora" })
       .setContentText(subtitle)
-      .setSmallIcon(R.mipmap.ic_launcher)
+      .setSmallIcon(R.drawable.ic_notification)
       .setOngoing(true)
       .setOnlyAlertOnce(true)
       .setWhen(System.currentTimeMillis())
       .setPriority(NotificationCompat.PRIORITY_LOW)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
       .setContentIntent(contentIntent)
+      .setStyle(mediaStyle)
+      .apply { if (coverBitmap != null) setLargeIcon(coverBitmap) }
       .addAction(android.R.drawable.ic_media_previous, prevLabel, prevPi)
       .addAction(toggleIcon, toggleLabel, togglePi)
       .addAction(android.R.drawable.ic_media_next, nextLabel, nextPi)
       .build()
   }
 }
+

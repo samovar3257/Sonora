@@ -1,7 +1,5 @@
 buildscript {
     repositories {
-        // Зеркала Aliyun идут первыми, чтобы AGP и Kotlin-плагин
-        // не зависели от доступности Maven Central / Google Maven.
         maven { url = uri("https://maven.aliyun.com/repository/google") }
         maven { url = uri("https://maven.aliyun.com/repository/public") }
         maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
@@ -27,4 +25,3 @@ allprojects {
 tasks.register("clean").configure {
     delete("build")
 }
-

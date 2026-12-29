@@ -28,6 +28,15 @@ class MainActivity : TauriActivity() {
         null
       )
     }
+
+    /** Dispatch a seek event to the WebView (if available). */
+    fun dispatchMediaSeek(positionMs: Long) {
+      val webView = sharedWebView ?: return
+      webView.evaluateJavascript(
+        "window.dispatchEvent(new CustomEvent('sonora:media-seek', { detail: '${positionMs}' }))",
+        null
+      )
+    }
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,7 +82,16 @@ class MainActivity : TauriActivity() {
 class AndroidMediaBridge(private val context: Context) {
 
   @JavascriptInterface
-  fun updateNotification(title: String?, artist: String?, album: String?, isPlaying: Boolean, lang: String?) {
+  fun updateNotification(
+    title: String?,
+    artist: String?,
+    album: String?,
+    isPlaying: Boolean,
+    lang: String?,
+    durationMs: Long,
+    positionMs: Long,
+    coverUrl: String?
+  ) {
     val app = context.applicationContext
     val intent = Intent(app, MediaPlaybackService::class.java).apply {
       putExtra("title", title ?: "")
@@ -81,6 +99,9 @@ class AndroidMediaBridge(private val context: Context) {
       putExtra("album", album ?: "")
       putExtra("isPlaying", isPlaying)
       putExtra("lang", lang ?: "ru")
+      putExtra("durationMs", durationMs)
+      putExtra("positionMs", positionMs)
+      putExtra("coverUrl", coverUrl ?: "")
     }
     app.startForegroundService(intent)
   }

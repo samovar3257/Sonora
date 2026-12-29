@@ -1,4 +1,4 @@
-import java.util.Properties
+﻿import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -19,10 +19,10 @@ android {
     namespace = "com.kesha.sonora"
 
     signingConfigs {
-        // Локальный release-ключ (app/release.keystore, alias "sonora",
-        // пароли "android"), сгенерированный keytool. Явно включаем схемы
-        // подписи v1 (JAR) + v2 для совместимости с Android 10 (API 29) и ниже.
-        // Для публикации в Google Play замените keystore и пароли на свои.
+        // Р›РѕРєР°Р»СЊРЅС‹Р№ release-РєР»СЋС‡ (app/release.keystore, alias "sonora",
+        // РїР°СЂРѕР»Рё "android"), СЃРіРµРЅРµСЂРёСЂРѕРІР°РЅРЅС‹Р№ keytool. РЇРІРЅРѕ РІРєР»СЋС‡Р°РµРј СЃС…РµРјС‹
+        // РїРѕРґРїРёСЃРё v1 (JAR) + v2 РґР»СЏ СЃРѕРІРјРµСЃС‚РёРјРѕСЃС‚Рё СЃ Android 10 (API 29) Рё РЅРёР¶Рµ.
+        // Р”Р»СЏ РїСѓР±Р»РёРєР°С†РёРё РІ Google Play Р·Р°РјРµРЅРёС‚Рµ keystore Рё РїР°СЂРѕР»Рё РЅР° СЃРІРѕРё.
         create("release") {
             storeFile = file("release.keystore")
             storePassword = "android"
@@ -55,7 +55,7 @@ android {
             }
         }
         getByName("release") {
-            // Без signingConfig release-APK получается неподписанным и не ставится.
+            // Р‘РµР· signingConfig release-APK РїРѕР»СѓС‡Р°РµС‚СЃСЏ РЅРµРїРѕРґРїРёСЃР°РЅРЅС‹Рј Рё РЅРµ СЃС‚Р°РІРёС‚СЃСЏ.
             signingConfig = signingConfigs.getByName("release")
             optimization {
                enable = true
@@ -93,6 +93,7 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.lifecycle:lifecycle-process:2.10.0")
+    implementation("androidx.media:media:1.7.0")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.4")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")
