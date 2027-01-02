@@ -18,7 +18,7 @@ export function PlaylistManager({ playlists, activeId, onSelect }: Props) {
       {playlists.map((p) => {
         const isHidden = hiddenPlaylistIds.includes(p.id);
         return (
-          <div key={p.id} className={`flex items-center gap-1 rounded-md px-2 py-1.5 ${activeId === p.id ? "bg-[#1DB954]/20 text-[#1DB954]" : "text-[#B3B3B3] hover:bg-[#2a2a2a] hover:text-white"}`}>
+          <div key={p.id} className={`flex items-center gap-1 rounded-md px-2 py-1.5 ${activeId === p.id ? "bg-accent/20 text-accent" : "text-[#B3B3B3] hover:bg-[#2a2a2a] hover:text-white"}`}>
             <button onClick={() => onSelect(p.id)} className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 text-left text-sm md:min-h-0">
               <span className="min-w-0 flex-1 truncate">{p.name}</span>
               {isHidden && (

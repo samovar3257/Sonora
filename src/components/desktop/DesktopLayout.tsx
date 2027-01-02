@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Globe } from "lucide-react";
 import type { Playlist, PlaylistMetaUpdate, Track } from "../../types/music";
 import { PlaylistManager } from "../library/PlaylistManager";
 import { TrackList } from "../library/TrackList";
 import { PlaylistHeader } from "../library/PlaylistHeader";
 import { EditPlaylistModal } from "../library/EditPlaylistModal";
+import { OnlinePanel } from "../online/OnlinePanel";
 import { PlayerBar } from "./PlayerBar";
 import { Backdrop } from "../common/Backdrop";
 import { SidebarLogo } from "../common/SidebarLogo";
@@ -23,7 +25,8 @@ import { formatTracksInList } from "../../i18n/translations";
 export type View =
   | { kind: "all" }
   | { kind: "liked" }
-  | { kind: "playlist"; id: number };
+  | { kind: "playlist"; id: number }
+  | { kind: "online" };
 
 interface Props {
   tracks: Track[];
@@ -88,7 +91,9 @@ export function DesktopLayout({
       ? t("likedSongs")
       : view.kind === "playlist"
         ? activePlaylist?.name ?? t("playlist")
-        : t("allTracks");
+        : view.kind === "online"
+          ? t("onlineNav")
+          : t("allTracks");
 
   const editingPlaylist =
     editingId != null
@@ -145,6 +150,12 @@ export function DesktopLayout({
               icon={<HeartIcon className="h-4 w-4" />}
               label={t("likedSongs")}
             />
+            <NavButton
+              active={view.kind === "online"}
+              onClick={() => setView({ kind: "online" })}
+              icon={<Globe className="h-4 w-4" />}
+              label={t("onlineNav")}
+            />
           </nav>
 
           <div className="mt-1 flex min-h-0 flex-1 flex-col border-t border-white/[0.05] pt-3">
@@ -168,13 +179,13 @@ export function DesktopLayout({
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            className="group mt-auto flex w-full items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2.5 text-left text-sm font-semibold text-[#B3B3B3] transition-all duration-300 hover:border-[#1DB954]/35 hover:bg-[#1DB954]/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1DB954]/50"
+            className="group mt-auto flex w-full items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2.5 text-left text-sm font-semibold text-[#B3B3B3] transition-all duration-300 hover:border-accent/35 hover:bg-accent/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           >
-            <span className="text-[#8a8a8a] transition-all duration-300 group-hover:rotate-45 group-hover:text-[#1DB954]">
+            <span className="text-[#8a8a8a] transition-all duration-300 group-hover:rotate-45 group-hover:text-accent">
               <GearIcon className="h-4 w-4" />
             </span>
             {t("settings")}
-            <span className="ml-auto text-[#4f4f4f] transition-colors duration-300 group-hover:text-[#1DB954]/70">
+            <span className="ml-auto text-[#4f4f4f] transition-colors duration-300 group-hover:text-accent/70">
               <ChevronRightIcon className="h-3.5 w-3.5" />
             </span>
           </button>
@@ -184,64 +195,85 @@ export function DesktopLayout({
           <Backdrop />
 
           <div className="relative z-10 flex min-h-0 flex-1 flex-col px-6 pb-8 pt-6">
-            {activePlaylist ? (
-              <PlaylistHeader
-                playlist={activePlaylist}
-                tracks={tracks}
-                isPlaying={isThisPlaylistPlaying}
-                onPlay={handlePlayPlaylist}
-                onEdit={() => setEditingId(activePlaylist.id)}
-                onChangeCover={() => setEditingId(activePlaylist.id)}
-              />
+            {view.kind === "online" ? (
+              <>
+                <div className="px-1">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-accent">
+                    {t("onlineEyebrow")}
+                  </p>
+                  <h1 className="mt-1.5 text-4xl font-black tracking-tight text-white">
+                    {t("onlineTitle")}
+                  </h1>
+                  <p className="mt-2 max-w-xl text-sm text-[#B3B3B3]">
+                    {t("onlineSubtitle")}
+                  </p>
+                </div>
+                <div className="mt-5">
+                  <OnlinePanel onScanResult={onScanResult} />
+                </div>
+              </>
             ) : (
-              <div className="px-1">
-                <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#1DB954]">
-                  {view.kind === "liked" ? t("collection") : t("library")}
-                </p>
-                <h1 className="mt-1.5 text-4xl font-black tracking-tight text-white">
-                  {heading}
-                </h1>
-                <p className="mt-2 text-sm text-[#B3B3B3]">
-                  {formatTracksInList(language, tracks.length)}
-                </p>
-              </div>
+              <>
+                {activePlaylist ? (
+                  <PlaylistHeader
+                    playlist={activePlaylist}
+                    tracks={tracks}
+                    isPlaying={isThisPlaylistPlaying}
+                    onPlay={handlePlayPlaylist}
+                    onEdit={() => setEditingId(activePlaylist.id)}
+                    onChangeCover={() => setEditingId(activePlaylist.id)}
+                  />
+                ) : (
+                  <div className="px-1">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-accent">
+                      {view.kind === "liked" ? t("collection") : t("library")}
+                    </p>
+                    <h1 className="mt-1.5 text-4xl font-black tracking-tight text-white">
+                      {heading}
+                    </h1>
+                    <p className="mt-2 text-sm text-[#B3B3B3]">
+                      {formatTracksInList(language, tracks.length)}
+                    </p>
+                  </div>
+                )}
+
+                <div className="mt-5 flex items-center gap-3">
+                  <div className="relative w-full max-w-md">
+                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#717171]">
+                      <SearchIcon className="h-4 w-4" />
+                    </span>
+                    <input
+                      value={query}
+                      onChange={(event) => setQuery(event.target.value)}
+                      placeholder={t("searchPlaceholder")}
+                      className="w-full rounded-full border border-white/10 bg-[#242424]/80 py-2.5 pl-10 pr-4 text-sm text-white outline-none backdrop-blur-sm transition-all duration-300 placeholder:text-[#717171] focus:border-accent/60 focus:bg-[#242424] focus:ring-2 focus:ring-accent/15"
+                    />
+                  </div>
+                  {query && (
+                    <button
+                      type="button"
+                      onClick={() => setQuery("")}
+                      className="rounded-full px-3 py-1.5 text-xs font-semibold text-[#B3B3B3] transition-colors duration-300 hover:bg-white/5 hover:text-white"
+                    >
+                      {t("clearSearch")}
+                    </button>
+                  )}
+                </div>
+
+                <div className="mt-5">
+                  <TrackList
+                    tracks={filtered}
+                    likedIds={likedIds}
+                    onToggleLike={onToggleLike}
+                    playlistId={
+                      view.kind === "playlist" && !query.trim() ? view.id : null
+                    }
+                    contextPlaylistId={view.kind === "playlist" ? view.id : null}
+                    onTracksChanged={onScanResult}
+                  />
+                </div>
+              </>
             )}
-
-            <div className="mt-5 flex items-center gap-3">
-              <div className="relative w-full max-w-md">
-                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#717171]">
-                  <SearchIcon className="h-4 w-4" />
-                </span>
-                <input
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder={t("searchPlaceholder")}
-                  className="w-full rounded-full border border-white/10 bg-[#242424]/80 py-2.5 pl-10 pr-4 text-sm text-white outline-none backdrop-blur-sm transition-all duration-300 placeholder:text-[#717171] focus:border-[#1DB954]/60 focus:bg-[#242424] focus:ring-2 focus:ring-[#1DB954]/15"
-                />
-              </div>
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => setQuery("")}
-                  className="rounded-full px-3 py-1.5 text-xs font-semibold text-[#B3B3B3] transition-colors duration-300 hover:bg-white/5 hover:text-white"
-                >
-                  {t("clearSearch")}
-                </button>
-              )}
-            </div>
-
-            <div className="mt-5">
-              <TrackList
-                tracks={filtered}
-                likedIds={likedIds}
-                onToggleLike={onToggleLike}
-                playlistId={
-                  view.kind === "playlist" && !query.trim() ? view.id : null
-                }
-                contextPlaylistId={view.kind === "playlist" ? view.id : null}
-                onTracksChanged={onScanResult}
-              />
-            </div>
           </div>
         </main>
       </div>
@@ -284,13 +316,13 @@ function NavButton({
       aria-current={active ? "page" : undefined}
       className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold transition-all duration-300 ${
         active
-          ? "bg-white/[0.07] text-white shadow-[inset_2px_0_0_#1DB954]"
+          ? "bg-white/[0.07] text-white shadow-[inset_2px_0_0_var(--accent-color)]"
           : "text-[#B3B3B3] hover:bg-white/[0.04] hover:text-white"
       }`}
     >
       <span
         className={`transition-colors duration-300 ${
-          active ? "text-[#1DB954]" : "text-[#8a8a8a] group-hover:text-white"
+          active ? "text-accent" : "text-[#8a8a8a] group-hover:text-white"
         }`}
       >
         {icon}

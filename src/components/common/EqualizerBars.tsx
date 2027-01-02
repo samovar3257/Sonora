@@ -6,7 +6,7 @@ interface EqualizerBarsProps {
 
 /**
  * Анимированный эквалайзер. Цвет наследуется через currentColor,
- * поэтому достаточно задать text-[#1DB954] на контейнере.
+ * поэтому достаточно задать text-accent на контейнере.
  */
 export function EqualizerBars({
   className = "",

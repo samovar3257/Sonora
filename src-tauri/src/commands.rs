@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, State};
 
 use crate::error::{AppError, AppResult};
-use crate::models::{Playlist, Track};
+use crate::models::{OnlineSource, OnlineTrack, Playlist, Track};
 use crate::service::{self, scanner::ScannerResult};
 use crate::state::AppState;
 
@@ -149,6 +149,48 @@ pub fn update_track_metadata(
     state: State<'_, AppState>,
 ) -> AppResult<String> {
     service::playlists::update_track_metadata(&state, id, title, artist, album, track_number)
+}
+
+/// Разрешает ссылку (YouTube / SoundCloud / Spotify / прямой URL / поисковый запрос)
+/// в онлайн-трек с прямой ссылкой на аудиопоток.
+#[tauri::command]
+pub async fn resolve_online_track(url: String) -> AppResult<OnlineTrack> {
+    service::online::resolve_online_track(&url).await
+}
+
+/// Разрешает ссылку в одиночный трек или плейлист/альбом (SoundCloud set, YouTube playlist).
+/// Для плейлиста потоки треков не резолвятся сразу — это делается лениво при нажатии Play.
+#[tauri::command]
+pub async fn resolve_online_source(url: String) -> AppResult<OnlineSource> {
+    service::online::resolve_online_source(&url).await
+}
+
+/// Скачивает yt-dlp.exe в папку рядом с программой (установка движка в один клик).
+#[tauri::command]
+pub async fn download_ytdlp() -> AppResult<String> {
+    service::online::download_ytdlp().await
+}
+
+/// Скачивает онлайн-трек в папку медиатеки, разбирает теги и добавляет в локальную БД.
+#[tauri::command]
+pub async fn save_online_track(
+    url: String,
+    target_dir: String,
+    app_handle: AppHandle,
+) -> AppResult<Track> {
+    let app_data_dir = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| AppError::Other(format!("failed to resolve app data directory: {e}")))?;
+
+    let file_path = service::online::download_online_source(&url, &target_dir).await?;
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app_handle.state::<AppState>();
+        service::online::import_downloaded_track(&state, &app_data_dir, &file_path, &url)
+    })
+    .await
+    .map_err(|e| AppError::Other(format!("save task failed: {e}")))?
 }
 
 /// Встроенный Application ID Sonora для Discord Rich Presence.

@@ -4,6 +4,7 @@ import { api, assetUrl } from "../../services/api";
 import { formatDuration } from "../../utils/format";
 import { usePlayer } from "../../hooks/usePlayer";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { useTheme } from "../../contexts/ThemeContext";
 import { EqualizerBars } from "../common/EqualizerBars";
 import { EyeOffIcon, MoreIcon, PencilIcon } from "../common/icons";
 import { useI18n } from "../../i18n/I18nContext";
@@ -45,7 +46,9 @@ export function TrackRow({
 }: Props) {
   const { t } = useI18n();
   const { isPlaying } = usePlayer();
+  const { trackDensity, showTrackCovers } = useTheme();
   const isMobile = useIsMobile();
+  const compact = trackDensity === "compact";
   const [menu, setMenu] = useState<RowMenu>(null);
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const actionsRef = useRef<HTMLDivElement | null>(null);
@@ -93,25 +96,41 @@ export function TrackRow({
     setMenu(null);
   };
 
+  const rowSpacing = compact
+    ? "gap-1.5 px-1.5 py-1 md:gap-2 md:px-2"
+    : "gap-2 px-1.5 py-2 md:gap-3 md:px-2";
+  const ordinalWidth = compact ? "w-5 text-[11px]" : "w-6 text-xs";
+  const coverSize = compact ? "h-9 w-9 md:h-8 md:w-8" : "h-11 w-11 md:h-10 md:w-10";
+  const titleSize = compact ? "text-[13px] md:text-xs" : "text-sm";
+  const artistSize = compact ? "text-[11px]" : "text-xs";
+  const titleButtonSize = compact ? "min-h-11 md:min-h-7" : "min-h-11";
+
   return (
-    <div className={`group flex items-center gap-2 rounded-lg px-1.5 py-2 transition-colors md:gap-3 md:px-2 ${isActive ? "bg-[#1DB954]/15" : "hover:bg-[#2a2a2a]"}`}>
+    <div className={`group flex items-center rounded-lg transition-colors ${rowSpacing} ${isActive ? "bg-accent/15" : "hover:bg-[#2a2a2a]"}`}>
       {ordinal != null && (
         <span
-          className={`w-6 shrink-0 text-right text-xs tabular-nums ${
-            isActive ? "text-[#1DB954]" : "text-[#6f6f6f]"
+          className={`shrink-0 text-right tabular-nums ${ordinalWidth} ${
+            isActive ? "text-accent" : "text-[#6f6f6f]"
           }`}
         >
           {ordinal}
         </span>
       )}
-      <button onClick={onPlay} className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded bg-[#242424] md:h-10 md:w-10">
-        {cover
-          ? <img src={cover} alt="" className="h-full w-full object-cover" />
-          : <span className="text-lg text-[#B3B3B3]">♪</span>}
-      </button>
-      <button onClick={onPlay} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center text-left">
+      {showTrackCovers && (
+        <button
+          type="button"
+          onClick={onPlay}
+          aria-label={t("play")}
+          className={`flex shrink-0 items-center justify-center overflow-hidden rounded bg-[#242424] ${coverSize}`}
+        >
+          {cover
+            ? <img src={cover} alt="" className="h-full w-full object-cover" />
+            : <span className={`${compact ? "text-base" : "text-lg"} text-[#B3B3B3]`}>♪</span>}
+        </button>
+      )}
+      <button onClick={onPlay} className={`flex min-w-0 flex-1 flex-col justify-center text-left ${titleButtonSize}`}>
         <div className="flex min-w-0 items-center gap-2">
-          <div className={`truncate text-sm font-medium ${isActive ? "text-[#1DB954]" : isHidden ? "text-white/60" : "text-white"}`}>{track.title}</div>
+          <div className={`truncate font-medium ${titleSize} ${isActive ? "text-accent" : isHidden ? "text-white/60" : "text-white"}`}>{track.title}</div>
           {isHidden && (
             <span
               title={t("blacklisted")}
@@ -124,11 +143,11 @@ export function TrackRow({
           {isActive && (
             <EqualizerBars
               paused={!isPlaying}
-              className={`shrink-0 ${isPlaying ? "text-[#1DB954]" : "text-[#1DB954]/40"}`}
+              className={`shrink-0 ${isPlaying ? "text-accent" : "text-accent/40"}`}
             />
           )}
         </div>
-        <div className="truncate text-xs text-[#B3B3B3]">{track.artist ?? t("unknownArtist")}</div>
+        <div className={`truncate ${artistSize} text-[#B3B3B3]`}>{track.artist ?? t("unknownArtist")}</div>
       </button>
 
       {/* На мобильных действия спрятаны в меню «⋯», чтобы кнопки были не меньше 44×44 px */}
@@ -157,7 +176,7 @@ export function TrackRow({
         </div>
       )}
 
-      <span className="hidden text-xs tabular-nums text-[#B3B3B3] sm:inline">{formatDuration(track.duration_ms)}</span>
+      <span className={`hidden tabular-nums text-[#B3B3B3] sm:inline ${compact ? "text-[11px]" : "text-xs"}`}>{formatDuration(track.duration_ms)}</span>
 
       {onEdit && (
         <button
@@ -171,7 +190,7 @@ export function TrackRow({
         </button>
       )}
 
-      <button onClick={onToggleLike} aria-label={t("likeAria")} className={`flex h-11 w-11 shrink-0 items-center justify-center text-lg leading-none transition-transform hover:scale-125 md:h-6 md:w-6 md:px-1 ${isLiked ? "text-[#1DB954]" : "text-[#B3B3B3]"}`}>
+      <button onClick={onToggleLike} aria-label={t("likeAria")} className={`flex h-11 w-11 shrink-0 items-center justify-center text-lg leading-none transition-transform hover:scale-125 md:h-6 md:w-6 md:px-1 ${isLiked ? "text-accent" : "text-[#B3B3B3]"}`}>
         {isLiked ? "♥" : "♡"}
       </button>
 

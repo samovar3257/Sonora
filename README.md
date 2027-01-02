@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>A fast, offline music player built with Rust, Tauri v2, and React.</strong><br/>
-  Local library · Adaptive cover gradients · System tray · Discord Rich Presence · RU / EN
+  Local library · Extended customization · Online URL · System tray · Discord Rich Presence · RU / EN · v1.1.0
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
 
 ## About
 
-**Sonora** is a lightweight, offline-first audio player for Windows. It scans your local music folders, reads track metadata, and keeps everything in a fast SQLite library — no streaming, no accounts, no internet required.
+**Sonora** is a lightweight, offline-first audio player for Windows. It scans your local music folders, reads track metadata, and keeps everything in a fast SQLite library — local playback needs no accounts and no internet connection. An optional **Online URL** mode adds streaming and saving tracks and playlists by link.
 
 Its signature feature is a dynamic backdrop that extracts the dominant color from the current album or playlist cover and blends it into a smooth, Spotify-inspired gradient across the whole interface.
 
@@ -26,7 +26,8 @@ Built with:
 ## Features
 
 - **Local library with SQLite** — recursively scan folders, read tags, edit track metadata, organize playlists, like tracks, and avoid duplicates on rescan.
-- **Adaptive cover gradients** — dynamic background color extracted from album art, plus gradient, custom accent, and custom background image modes.
+- **Extended interface customization** — pick an accent color (a custom shade or auto-picked from the current cover art), choose one of four background modes (adaptive gradient, blurred cover, pure dark OLED, or your own background image), switch to a compact list layout, and hide covers.
+- **Music by link (Online URL)** — stream and save individual tracks or whole playlists by link (YouTube, SoundCloud, direct audio links, and search by Spotify link), with one-click `yt-dlp` installation on Windows.
 - **System tray** — minimize to tray on close, restore from the tray icon, and control playback or quit from the tray menu.
 - **Discord Rich Presence** — show the currently playing track in your Discord profile, with automatic profanity censorship and a per-track / per-playlist blacklist.
 - **Lyrics-free, distraction-free player** — shuffle, repeat modes, seek, volume, media keys, and a compact mobile-friendly layout.

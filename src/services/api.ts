@@ -1,6 +1,12 @@
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import type { Track, Playlist, ScannerResult } from "../types/music";
+import type {
+  Track,
+  Playlist,
+  ScannerResult,
+  OnlineTrack,
+  OnlineSource,
+} from "../types/music";
 
 export const api = {
   scanFolder: (path: string, minDurationSec?: number | null) =>
@@ -78,7 +84,19 @@ export const api = {
     }),
   clearDiscordPresence: (appId: string) =>
     invoke<void>("clear_discord_presence", { appId }),
+  resolveOnlineTrack: (url: string) =>
+    invoke<OnlineTrack>("resolve_online_track", { url }),
+  resolveOnlineSource: (url: string) =>
+    invoke<OnlineSource>("resolve_online_source", { url }),
+  downloadYtdlp: () => invoke<string>("download_ytdlp"),
+  saveOnlineTrack: (url: string, targetDir: string) =>
+    invoke<Track>("save_online_track", { url, targetDir }),
 };
+
+/** true, если путь — уже готовый URL (http/https/data/blob), а не файл на диске. */
+export function isRemoteUrl(path: string): boolean {
+  return /^(https?:|data:|blob:)/i.test(path.trim());
+}
 
 
 
@@ -106,5 +124,6 @@ export async function pickImage(): Promise<string | null> {
 
 export function assetUrl(path: string | null | undefined): string | null {
   if (!path) return null;
+  if (isRemoteUrl(path)) return path;
   return convertFileSrc(path);
 }

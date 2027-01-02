@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Globe,
   Heart,
   ListMusic,
   Menu,
@@ -8,7 +9,9 @@ import {
   X,
 } from "lucide-react";
 import { Backdrop } from "../common/Backdrop";
+import { OnlineBadge } from "../common/OnlineBadge";
 import { SettingsModal } from "../common/SettingsModal";
+import { OnlinePanel } from "../online/OnlinePanel";
 import type { Playlist, PlaylistMetaUpdate, Track } from "../../types/music";
 import { usePlayer } from "../../hooks/usePlayer";
 import { useTheme } from "../../contexts/ThemeContext";
@@ -93,7 +96,9 @@ export function MobileLayout({
       ? t("likedSongs")
       : view.kind === "playlist"
         ? activePlaylist?.name ?? t("playlist")
-        : t("allTracks");
+        : view.kind === "online"
+          ? t("onlineNav")
+          : t("allTracks");
 
   const editingPlaylist =
     editingId != null
@@ -147,6 +152,12 @@ export function MobileLayout({
   const goLiked = () => {
     setShowPlaylists(false);
     setView({ kind: "liked" });
+    closeDrawer();
+  };
+
+  const goOnline = () => {
+    setShowPlaylists(false);
+    setView({ kind: "online" });
     closeDrawer();
   };
 
@@ -210,7 +221,22 @@ export function MobileLayout({
         <Backdrop />
         <div className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden">
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
-            {view.kind === "playlist" && showPlaylists ? (
+            {view.kind === "online" ? (
+              <div>
+                <div className="mb-3 px-1">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-accent">
+                    {t("onlineEyebrow")}
+                  </p>
+                  <h1 className="mt-1 truncate text-2xl font-black tracking-tight">
+                    {t("onlineTitle")}
+                  </h1>
+                  <p className="mt-1 text-xs leading-relaxed text-[#B3B3B3]">
+                    {t("onlineSubtitle")}
+                  </p>
+                </div>
+                <OnlinePanel onScanResult={onScanResult} />
+              </div>
+            ) : view.kind === "playlist" && showPlaylists ? (
               <PlaylistManager
                 playlists={playlists}
                 activeId={view.id}
@@ -230,7 +256,7 @@ export function MobileLayout({
                   />
                 ) : (
                   <div className="mb-3 px-1">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#1DB954]">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-accent">
                       {view.kind === "liked" ? t("collection") : t("library")}
                     </p>
                     <h1 className="mt-1 truncate text-2xl font-black tracking-tight">
@@ -246,7 +272,7 @@ export function MobileLayout({
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder={t("searchPlaceholder")}
-                  className="w-full rounded-full border border-white/10 bg-[#242424]/85 px-3.5 py-2 text-sm text-white outline-none transition-all duration-300 placeholder:text-[#717171] focus:border-[#1DB954]/60 focus:ring-2 focus:ring-[#1DB954]/15"
+                  className="w-full rounded-full border border-white/10 bg-[#242424]/85 px-3.5 py-2 text-sm text-white outline-none transition-all duration-300 placeholder:text-[#717171] focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
                 />
 
                 <div className="mt-3">
@@ -287,20 +313,23 @@ export function MobileLayout({
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-medium">
-              {currentTrack?.title ?? t("trackNotSelected")}
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-sm font-medium">
+                {currentTrack?.title ?? t("trackNotSelected")}
+              </span>
+              {currentTrack?.is_online && <OnlineBadge />}
             </div>
             <div className="truncate text-xs text-[#B3B3B3]">
               {currentTrack?.artist ?? ""}
             </div>
           </div>
-          <span className="text-base text-[#B3B3B3]">
+          <span className="text-base text-accent">
             {isPlaying ? "❚❚" : "▶"}
           </span>
         </button>
         <div className="absolute top-0 left-0 h-0.5 w-full bg-[#2c2c2c]">
           <div
-            className="h-full bg-[#1DB954] transition-[width] duration-300"
+            className="h-full bg-accent transition-[width] duration-300"
             style={{ width: `${pct}%` }}
           />
         </div>
@@ -340,28 +369,45 @@ export function MobileLayout({
           <button
             type="button"
             onClick={goAllTracks}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition hover:bg-white/5"
+            className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition hover:bg-white/5 ${
+              view.kind === "all" && !showPlaylists ? "bg-accent/10 text-accent" : ""
+            }`}
             aria-current={view.kind === "all" && !showPlaylists ? "page" : undefined}
           >
-            <Music className="h-5 w-5 text-[#1DB954]" aria-hidden="true" />
+            <Music className="h-5 w-5 text-accent" aria-hidden="true" />
             <span>{t("allTracks")}</span>
           </button>
           <button
             type="button"
             onClick={goLiked}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition hover:bg-white/5"
+            className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition hover:bg-white/5 ${
+              view.kind === "liked" ? "bg-accent/10 text-accent" : ""
+            }`}
             aria-current={view.kind === "liked" ? "page" : undefined}
           >
-            <Heart className="h-5 w-5 text-[#1DB954]" aria-hidden="true" />
+            <Heart className="h-5 w-5 text-accent" aria-hidden="true" />
             <span>{t("likedSongs")}</span>
           </button>
           <button
             type="button"
+            onClick={goOnline}
+            className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition hover:bg-white/5 ${
+              view.kind === "online" ? "bg-accent/10 text-accent" : ""
+            }`}
+            aria-current={view.kind === "online" ? "page" : undefined}
+          >
+            <Globe className="h-5 w-5 text-accent" aria-hidden="true" />
+            <span>{t("onlineNav")}</span>
+          </button>
+          <button
+            type="button"
             onClick={openPlaylists}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition hover:bg-white/5"
+            className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition hover:bg-white/5 ${
+              view.kind === "playlist" ? "bg-accent/10 text-accent" : ""
+            }`}
             aria-current={view.kind === "playlist" ? "page" : undefined}
           >
-            <ListMusic className="h-5 w-5 text-[#1DB954]" aria-hidden="true" />
+            <ListMusic className="h-5 w-5 text-accent" aria-hidden="true" />
             <span>{t("playlists")}</span>
           </button>
           {playlists.length > 0 && (
@@ -373,7 +419,7 @@ export function MobileLayout({
                   onClick={() => selectDrawerPlaylist(playlist.id)}
                   className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm transition hover:bg-white/5 ${
                     view.kind === "playlist" && view.id === playlist.id
-                      ? "text-[#1DB954]"
+                      ? "text-accent"
                       : "text-[#c9c9c9]"
                   }`}
                 >
@@ -388,7 +434,7 @@ export function MobileLayout({
             onClick={openSettings}
             className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition hover:bg-white/5"
           >
-            <Settings className="h-5 w-5 text-[#1DB954]" aria-hidden="true" />
+            <Settings className="h-5 w-5 text-accent" aria-hidden="true" />
             <span>{t("settings")}</span>
           </button>
         </nav>
@@ -425,8 +471,11 @@ export function MobileLayout({
               )}
             </div>
             <div className="w-full text-center">
-              <div className="truncate text-xl font-bold">
-                {currentTrack?.title ?? t("trackNotSelected")}
+              <div className="flex min-w-0 items-center justify-center gap-2">
+                <span className="truncate text-xl font-bold">
+                  {currentTrack?.title ?? t("trackNotSelected")}
+                </span>
+                {currentTrack?.is_online && <OnlineBadge />}
               </div>
               <div className="mt-1 truncate text-sm text-[#B3B3B3]">
                 {currentTrack?.artist ?? ""}
@@ -471,7 +520,7 @@ function SeekMini() {
       <button
         onClick={togglePlay}
         aria-label={t("playPauseAria")}
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-black"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground sonora-accent-glow-sm transition-all active:scale-95"
       >
         {isPlaying ? "❚❚" : "▶"}
       </button>
@@ -485,9 +534,9 @@ function SeekMini() {
         step={0.1}
         value={currentTime}
         onChange={(event) => seek(parseFloat(event.target.value))}
-        className="h-1 flex-1 cursor-pointer accent-[#1DB954]"
+        className="h-1 flex-1 cursor-pointer accent-[var(--accent-color)]"
         style={{
-          background: `linear-gradient(to right, #1DB954 ${pct}%, #3a3a3a ${pct}%)`,
+          background: `linear-gradient(to right, var(--accent-color) ${pct}%, #3a3a3a ${pct}%)`,
         }}
       />
       <span className="w-14 text-right text-xs tabular-nums text-[#B3B3B3]">

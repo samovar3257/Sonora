@@ -44,7 +44,7 @@ export function PlaylistHeader({
   className = "",
 }: PlaylistHeaderProps) {
   const { t, language } = useI18n();
-  const { mode, effectiveAccent } = useTheme();
+  const { backgroundMode, effectiveAccent, backdropAccent } = useTheme();
   const { hiddenPlaylistIds, togglePlaylistHidden } = useBlacklist();
   const isMobile = useIsMobile();
   const isHidden = hiddenPlaylistIds.includes(playlist.id);
@@ -88,12 +88,16 @@ export function PlaylistHeader({
   const accent = effectiveAccent || "#2A2A2A";
   const openCoverEditor = onChangeCover ?? onEdit;
 
-  // dynamic — цвет, извлечённый из обложки; gradient — выбранный акцент;
-  // image — прозрачный тёмный градиент, чтобы шапка растворялась в фоне.
+  // adaptive — цвет обложки/акцента; blur и image — прозрачный тёмный градиент,
+  // чтобы шапка растворялась в фоне; oled — минимальный нейтральный градиент.
+  const headerAccent =
+    backgroundMode === "adaptive" ? (backdropAccent ?? accent) : accent;
   const headerBackground =
-    mode === "image"
-      ? "linear-gradient(180deg, rgba(18, 18, 18, 0.62) 0%, rgba(18, 18, 18, 0.3) 55%, rgba(18, 18, 18, 0) 100%)"
-      : `linear-gradient(180deg, ${withAlpha(accent, 0.4)} 0%, ${withAlpha(accent, 0.11)} 46%, rgba(18, 18, 18, 0) 100%)`;
+    backgroundMode === "oled"
+      ? "linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(18, 18, 18, 0) 100%)"
+      : backgroundMode === "image" || backgroundMode === "blur"
+        ? "linear-gradient(180deg, rgba(18, 18, 18, 0.62) 0%, rgba(18, 18, 18, 0.3) 55%, rgba(18, 18, 18, 0) 100%)"
+        : `linear-gradient(180deg, ${withAlpha(headerAccent, 0.4)} 0%, ${withAlpha(headerAccent, 0.11)} 46%, rgba(18, 18, 18, 0) 100%)`;
 
   return (
     <section
@@ -102,10 +106,12 @@ export function PlaylistHeader({
         background: headerBackground,
       }}
     >
-      <div
-        className="pointer-events-none absolute -left-24 -top-28 h-72 w-72 rounded-full blur-3xl"
-        style={{ backgroundColor: withAlpha(accent, 0.2) }}
-      />
+      {backgroundMode !== "oled" && (
+        <div
+          className="pointer-events-none absolute -left-24 -top-28 h-72 w-72 rounded-full blur-3xl"
+          style={{ backgroundColor: withAlpha(headerAccent, 0.2) }}
+        />
+      )}
       <div className="pointer-events-none absolute -right-20 top-0 h-64 w-64 rounded-full bg-white/[0.04] blur-3xl" />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.07),transparent_55%)]" />
 
@@ -184,7 +190,7 @@ export function PlaylistHeader({
                       <EyeOffIcon className="h-4 w-4 text-[#8a8a8a]" />
                       <span className="flex-1">{t("blacklisted")}</span>
                       {isHidden && (
-                        <CheckIcon className="h-3.5 w-3.5 text-[#1DB954]" />
+                        <CheckIcon className="h-3.5 w-3.5 text-accent" />
                       )}
                     </button>
                   </>
@@ -199,7 +205,7 @@ export function PlaylistHeader({
             type="button"
             onClick={openCoverEditor}
             aria-label={t("changeCover")}
-            className="group/cover relative h-36 w-36 shrink-0 self-start overflow-hidden rounded-xl shadow-2xl ring-1 ring-white/10 transition-all duration-300 hover:scale-[1.02] hover:shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)] hover:ring-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1DB954] sm:h-[180px] sm:w-[180px]"
+            className="group/cover relative h-36 w-36 shrink-0 self-start overflow-hidden rounded-xl shadow-2xl ring-1 ring-white/10 transition-all duration-300 hover:scale-[1.02] hover:shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)] hover:ring-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:h-[180px] sm:w-[180px]"
           >
             {cover ? (
               <img
@@ -235,7 +241,7 @@ export function PlaylistHeader({
 
           <div className="min-w-0 flex-1">
             <span className="inline-flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-[0.24em] text-white/80">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#1DB954] shadow-[0_0_10px_#1DB954]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-accent shadow-[0_0_10px_var(--accent-color)]" />
               {kind === "album" ? t("album") : t("playlist")}
               {isHidden && (
                 <span
@@ -268,8 +274,8 @@ export function PlaylistHeader({
               {isPlaying && (
                 <>
                   <span className="text-white/25">•</span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1DB954]/10 px-2 py-0.5 text-[10px] font-semibold text-[#1DB954] ring-1 ring-inset ring-[#1DB954]/20">
-                    <EqualizerBars className="text-[#1DB954]" />
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-semibold text-accent ring-1 ring-inset ring-accent/20">
+                    <EqualizerBars className="text-accent" />
                     {t("onAir")}
                   </span>
                 </>
@@ -280,9 +286,9 @@ export function PlaylistHeader({
               type="button"
               onClick={onPlay}
               disabled={tracks.length === 0}
-              className="group/play mt-5 inline-flex items-center gap-3 rounded-full bg-[#1DB954] py-2 pl-2 pr-6 text-sm font-bold text-black shadow-[0_12px_30px_-12px_rgba(29,185,84,0.9)] transition-all duration-300 hover:scale-[1.04] hover:bg-[#1ed760] hover:shadow-[0_16px_36px_-10px_rgba(29,185,84,0.7)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#121212] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100"
+              className="group/play mt-5 inline-flex items-center gap-3 rounded-full bg-accent py-2 pl-2 pr-6 text-sm font-bold text-accent-foreground sonora-accent-glow transition-all duration-300 hover:scale-[1.04] hover:brightness-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#121212] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black text-[#1DB954] transition-transform duration-300 group-hover/play:scale-110">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black text-accent transition-transform duration-300 group-hover/play:scale-110">
                 {isPlaying ? (
                   <PauseIcon className="h-3.5 w-3.5" />
                 ) : (

@@ -169,6 +169,34 @@ export function GradientIcon({ className = "h-4 w-4" }: IconProps) {
   );
 }
 
+export function BlurIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <circle cx="9" cy="9.5" r="5.5" fill="currentColor" opacity=".35" />
+      <circle cx="15" cy="14.5" r="5.5" fill="currentColor" opacity=".55" />
+      <circle cx="9.5" cy="15" r="3" fill="currentColor" opacity=".45" />
+    </svg>
+  );
+}
+
+export function OledIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <rect
+        x="3.5"
+        y="4.5"
+        width="17"
+        height="15"
+        rx="3.5"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      />
+      <circle cx="12" cy="12" r="3.9" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M12 8.1a3.9 3.9 0 0 0 0 7.8V8.1Z" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function ImageIcon({ className = "h-4 w-4" }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">

@@ -166,25 +166,91 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setIsPlaying(false);
       return;
     }
-    const url = assetUrl(currentTrack.path);
-    if (!url) {
-      setErrorKey("errMissingPath");
-      setIsPlaying(false);
-      return;
-    }
-    recordedRef.current.clear();
-    setDuration(0);
-    setCurrentTime(0);
-    currentTimeRef.current = 0;
-    audio.src = url;
-    audio.volume = effectiveVolume(volume, currentTrack.gain);
-    audio.play().then(() => setIsPlaying(true)).catch((err) => {
-      setIsPlaying(false);
-      // AbortError means the element was intentionally interrupted (e.g. track change); not a real failure.
-      if (err?.name !== "AbortError") {
-        setErrorKey("errPlaybackFailed");
+
+    const startPlayback = (url: string | null) => {
+      if (!url) {
+        setErrorKey("errMissingPath");
+        setIsPlaying(false);
+        return;
       }
-    });
+      recordedRef.current.clear();
+      setDuration(0);
+      setCurrentTime(0);
+      currentTimeRef.current = 0;
+      audio.src = url;
+      audio.volume = effectiveVolume(volume, currentTrack.gain);
+      audio.play().then(() => setIsPlaying(true)).catch((err) => {
+        setIsPlaying(false);
+        // AbortError means the element was intentionally interrupted (e.g. track change); not a real failure.
+        if (err?.name !== "AbortError") {
+          setErrorKey("errPlaybackFailed");
+        }
+      });
+    };
+
+    // Трек из онлайн-плейлиста: у него известно только webpage_url
+    // (`online_page_url`). Перед каждым запуском получаем свежую прямую
+    // ссылку на поток, чтобы не подставить в <audio> веб-страницу SoundCloud
+    // и не использовать устаревший/подписанный URL.
+    const lazyPageUrl =
+      currentTrack.is_online && currentTrack.online_page_url
+        ? currentTrack.online_page_url
+        : null;
+
+    if (lazyPageUrl) {
+      let cancelled = false;
+      setIsPlaying(false);
+      setDuration(0);
+      setCurrentTime(0);
+      currentTimeRef.current = 0;
+      audio.pause();
+      // Сбрасываем предыдущий источник, чтобы случайный Play во время
+      // резолва не запустил старый трек.
+      audio.removeAttribute("src");
+      audio.load();
+      void api
+        .resolveOnlineTrack(lazyPageUrl)
+        .then((resolved) => {
+          if (cancelled) return;
+          const streamUrl = resolved.stream_url;
+          // Сохраняем полученные метаданные (обложка, название, длительность)
+          // в элемент очереди — UI и адаптивный фон подхватят их сразу.
+          setQueue((prev) =>
+            prev.map((item) =>
+              item.id === currentTrack.id
+                ? {
+                    ...item,
+                    title: resolved.title || item.title,
+                    artist: resolved.artist ?? item.artist,
+                    album: resolved.album ?? item.album,
+                    duration_ms: resolved.duration_ms ?? item.duration_ms,
+                    cover_path: resolved.cover_url ?? item.cover_path,
+                    stream_url: streamUrl,
+                    path: streamUrl,
+                    // online_page_url сохраняем: при следующем запуске трека
+                    // снова получим свежую ссылку на поток.
+                  }
+                : item,
+            ),
+          );
+          startPlayback(streamUrl);
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setIsPlaying(false);
+          setErrorKey("errOnlineResolve");
+        });
+      return () => {
+        cancelled = true;
+        audio.pause();
+      };
+    }
+
+    // Онлайн-треки играют напрямую с https-ссылки (без convertFileSrc).
+    const url = currentTrack.is_online
+      ? currentTrack.stream_url || currentTrack.path || null
+      : assetUrl(currentTrack.path);
+    startPlayback(url);
     return () => { audio.pause(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTrack?.id]);
@@ -197,7 +263,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const onTimeUpdate = () => {
       currentTimeRef.current = audio.currentTime;
       setCurrentTime(audio.currentTime);
-      if (currentTrack && audio.currentTime >= 10 && !recordedRef.current.has(currentTrack.id)) {
+      if (currentTrack && !currentTrack.is_online && audio.currentTime >= 10 && !recordedRef.current.has(currentTrack.id)) {
         recordedRef.current.add(currentTrack.id);
         api.recordListen(currentTrack.id).catch(() => {});
       }
@@ -211,7 +277,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       }
     };
     const onEnded = () => {
-      if (currentTrack && !recordedRef.current.has(currentTrack.id)) {
+      if (currentTrack && !currentTrack.is_online && !recordedRef.current.has(currentTrack.id)) {
         recordedRef.current.add(currentTrack.id);
         api.recordListen(currentTrack.id).catch(() => {});
       }

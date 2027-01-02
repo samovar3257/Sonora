@@ -3,6 +3,7 @@ import { usePlayer } from "../../hooks/usePlayer";
 import { assetUrl } from "../../services/api";
 import { formatDuration } from "../../utils/format";
 import { RepeatIcon, Volume1Icon, Volume2Icon, VolumeXIcon } from "../common/icons";
+import { OnlineBadge } from "../common/OnlineBadge";
 import { useI18n } from "../../i18n/I18nContext";
 
 export function PlayerBar() {
@@ -38,16 +39,19 @@ export function PlayerBar() {
           {cover ? <img src={cover} alt="" className="h-full w-full object-cover" /> : <span className="text-xl text-[#B3B3B3]">♪</span>}
         </div>
         <div className="min-w-0">
-          <div className="truncate text-sm font-medium text-white">{currentTrack?.title ?? t("trackNotSelected")}</div>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate text-sm font-medium text-white">{currentTrack?.title ?? t("trackNotSelected")}</span>
+            {currentTrack?.is_online && <OnlineBadge />}
+          </div>
           <div className="truncate text-xs text-[#B3B3B3]">{currentTrack?.artist ?? ""}</div>
         </div>
       </div>
 
       <div className="flex flex-1 flex-col items-center gap-1">
         <div className="flex items-center gap-3">
-          <button onClick={toggleShuffle} title={t("shuffle")} aria-label={t("shuffle")} className={`text-xs ${shuffle ? "text-[#1DB954]" : "text-[#B3B3B3] hover:text-white"}`}>⇄</button>
+          <button onClick={toggleShuffle} title={t("shuffle")} aria-label={t("shuffle")} className={`text-xs transition-colors ${shuffle ? "text-accent" : "text-[#B3B3B3] hover:text-white"}`}>⇄</button>
           <button onClick={prev} title={t("prevTrack")} aria-label={t("prevTrack")} className="text-xl text-[#B3B3B3] hover:text-white">⏮</button>
-          <button onClick={togglePlay} title={isPlaying ? t("pause") : t("play")} aria-label={isPlaying ? t("pause") : t("play")} className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-bold text-black transition-transform hover:scale-105">
+          <button onClick={togglePlay} title={isPlaying ? t("pause") : t("play")} aria-label={isPlaying ? t("pause") : t("play")} className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-sm font-bold text-accent-foreground sonora-accent-glow-sm transition-all duration-300 hover:scale-105 hover:brightness-110">
             {isPlaying ? "❚❚" : "▶"}
           </button>
           <button onClick={next} title={t("nextTrack")} aria-label={t("nextTrack")} className="text-xl text-[#B3B3B3] hover:text-white">⏭</button>
@@ -59,7 +63,7 @@ export function PlayerBar() {
             className={`relative flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
               repeat === "off"
                 ? "text-neutral-400 hover:text-white"
-                : "text-[#1DB954] hover:text-[#1ed760]"
+                : "text-accent hover:brightness-110"
             }`}
           >
             <RepeatIcon className="h-[18px] w-[18px]" />
@@ -69,7 +73,7 @@ export function PlayerBar() {
               </span>
             )}
             {repeat !== "off" && (
-              <span className="pointer-events-none absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[#1DB954]" />
+              <span className="pointer-events-none absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent" />
             )}
           </button>
         </div>
@@ -78,8 +82,8 @@ export function PlayerBar() {
           <input
             type="range" min={0} max={Math.max(duration, 0.001)} step={0.1} value={currentTime}
             onChange={(e) => seek(parseFloat(e.target.value))}
-            className="h-1 flex-1 cursor-pointer accent-[#1DB954]"
-            style={{ background: `linear-gradient(to right, #1DB954 ${pct}%, #3a3a3a ${pct}%)` }}
+            className="h-1 flex-1 cursor-pointer accent-[var(--accent-color)]"
+            style={{ background: `linear-gradient(to right, var(--accent-color) ${pct}%, #3a3a3a ${pct}%)` }}
           />
           <span className="w-9">{formatDuration(duration * 1000)}</span>
         </div>
@@ -101,7 +105,7 @@ export function PlayerBar() {
         <input
           type="range" min={0} max={1} step={0.01} value={volume}
           onChange={(e) => setVolume(Number(e.target.value))}
-          className="w-24 cursor-pointer accent-[#1DB954]"
+          className="w-24 cursor-pointer accent-[var(--accent-color)]"
           aria-label={t("volume")}
         />
       </div>

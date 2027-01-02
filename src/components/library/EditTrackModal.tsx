@@ -137,10 +137,10 @@ export function EditTrackModal({
         }`}
       >
         <div className="relative shrink-0 overflow-hidden border-b border-white/5 px-5 py-5 sm:px-6">
-          <div className="pointer-events-none absolute -right-20 -top-24 h-56 w-56 rounded-full bg-[#1DB954]/15 blur-3xl" />
+          <div className="pointer-events-none absolute -right-20 -top-24 h-56 w-56 rounded-full bg-accent/15 blur-3xl" />
           <div className="relative flex items-start justify-between gap-4">
             <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#1DB954]/12 text-[#1DB954] ring-1 ring-inset ring-[#1DB954]/20">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent/12 text-accent ring-1 ring-inset ring-accent/20">
                 <PencilIcon className="h-5 w-5" />
               </span>
               <div>
@@ -180,7 +180,7 @@ export function EditTrackModal({
                 maxLength={200}
                 placeholder={t("titlePlaceholder")}
                 autoFocus
-                className="w-full rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5 text-sm text-white outline-none transition-all duration-300 placeholder:text-[#5f5f5f] focus:border-[#1DB954]/60 focus:bg-black/35 focus:ring-2 focus:ring-[#1DB954]/15"
+                className="w-full rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5 text-sm text-white outline-none transition-all duration-300 placeholder:text-[#5f5f5f] focus:border-accent/60 focus:bg-black/35 focus:ring-2 focus:ring-accent/15"
               />
             </label>
 
@@ -193,7 +193,7 @@ export function EditTrackModal({
                 onChange={(event) => setArtist(event.target.value)}
                 maxLength={200}
                 placeholder={t("artistPlaceholder")}
-                className="w-full rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5 text-sm text-white outline-none transition-all duration-300 placeholder:text-[#5f5f5f] focus:border-[#1DB954]/60 focus:bg-black/35 focus:ring-2 focus:ring-[#1DB954]/15"
+                className="w-full rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5 text-sm text-white outline-none transition-all duration-300 placeholder:text-[#5f5f5f] focus:border-accent/60 focus:bg-black/35 focus:ring-2 focus:ring-accent/15"
               />
             </label>
 
@@ -206,7 +206,7 @@ export function EditTrackModal({
                 onChange={(event) => setAlbum(event.target.value)}
                 maxLength={200}
                 placeholder={t("albumPlaceholder")}
-                className="w-full rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5 text-sm text-white outline-none transition-all duration-300 placeholder:text-[#5f5f5f] focus:border-[#1DB954]/60 focus:bg-black/35 focus:ring-2 focus:ring-[#1DB954]/15"
+                className="w-full rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5 text-sm text-white outline-none transition-all duration-300 placeholder:text-[#5f5f5f] focus:border-accent/60 focus:bg-black/35 focus:ring-2 focus:ring-accent/15"
               />
             </label>
 
@@ -221,7 +221,7 @@ export function EditTrackModal({
                 }
                 inputMode="numeric"
                 placeholder={t("trackNumberPlaceholder")}
-                className="w-full rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5 text-sm tabular-nums text-white outline-none transition-all duration-300 placeholder:text-[#5f5f5f] focus:border-[#1DB954]/60 focus:bg-black/35 focus:ring-2 focus:ring-[#1DB954]/15"
+                className="w-full rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5 text-sm tabular-nums text-white outline-none transition-all duration-300 placeholder:text-[#5f5f5f] focus:border-accent/60 focus:bg-black/35 focus:ring-2 focus:ring-accent/15"
               />
             </label>
 
@@ -235,7 +235,7 @@ export function EditTrackModal({
             )}
 
             <div className="flex items-start gap-2 rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2.5">
-              <NoteIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1DB954]" />
+              <NoteIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
               <p className="text-[10px] leading-relaxed text-[#717171]">
                 {t("trackTagsHint")}
               </p>
@@ -254,10 +254,10 @@ export function EditTrackModal({
             <button
               type="submit"
               disabled={saving || !title.trim()}
-              className="inline-flex items-center gap-2 rounded-full bg-[#1DB954] px-5 py-2 text-xs font-bold text-black shadow-[0_10px_24px_-10px_rgba(29,185,84,0.9)] transition-all duration-300 hover:scale-[1.03] hover:bg-[#1ed760] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
+              className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2 text-xs font-bold text-accent-foreground sonora-accent-glow-sm transition-all duration-300 hover:scale-[1.03] hover:brightness-110 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
             >
               {saving && (
-                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-black/25 border-t-black" />
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-accent-foreground/25 border-t-accent-foreground" />
               )}
               {t("save")}
             </button>

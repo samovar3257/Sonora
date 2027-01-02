@@ -1,5 +1,7 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 
+const REMOTE_URL_RE = /^(https?:|data:|blob:)/i;
+
 /** Нейтральный графит — используется, если обложки нет или цвет не извлёкся. */
 export const NEUTRAL_COVER_COLOR = "#2A2A2A";
 
@@ -80,7 +82,9 @@ export function extractDominantColor(
         }
       };
       img.onerror = () => resolve(fallback);
-      img.src = convertFileSrc(imagePath);
+      img.src = REMOTE_URL_RE.test(imagePath.trim())
+        ? imagePath
+        : convertFileSrc(imagePath);
     } catch {
       resolve(fallback);
     }

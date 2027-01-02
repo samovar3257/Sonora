@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# yt-dlp binary downloaded at runtime (Online URL mode)
+yt-dlp.exe

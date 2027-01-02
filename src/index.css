@@ -3,13 +3,17 @@
 @theme {
   --color-surface: #121212;
   --color-card: #181818;
-  --color-accent: #1DB954;
+  --color-accent: var(--accent-color, #1DB954);
+  --color-accent-foreground: var(--accent-foreground, #0b0b0b);
   --color-text: #FFFFFF;
   --color-muted: #B3B3B3;
 }
 
 :root {
   color-scheme: dark;
+  /* Значения по умолчанию до маунта ThemeProvider («Изумрудный»). */
+  --accent-color: #1DB954;
+  --accent-foreground: #0b0b0b;
 }
 
 html,
@@ -26,6 +30,29 @@ body {
   color: #FFFFFF;
   font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   margin: 0;
+}
+
+/* Чистый тёмный режим (OLED / Minimal) — строгий чёрный фон без градиентов. */
+html[data-bg-mode="oled"] body {
+  background-color: #000000;
+}
+
+/* Мягкое свечение акцентных кнопок и карточек. */
+.sonora-accent-glow {
+  box-shadow: 0 12px 30px -12px color-mix(in srgb, var(--accent-color) 80%, transparent);
+}
+
+.sonora-accent-glow-sm {
+  box-shadow: 0 6px 20px -8px color-mix(in srgb, var(--accent-color) 80%, transparent);
+}
+
+/* Выделенная карточка (активный режим фона / выбранный авто-акцент). */
+.sonora-accent-card {
+  border-color: color-mix(in srgb, var(--accent-color) 70%, transparent);
+  background-color: color-mix(in srgb, var(--accent-color) 10%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent-color) 25%, transparent),
+    0 18px 40px -24px color-mix(in srgb, var(--accent-color) 80%, transparent);
 }
 
 /* Плавное появление контента вкладок и меню */

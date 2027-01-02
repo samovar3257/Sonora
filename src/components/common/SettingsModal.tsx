@@ -5,8 +5,10 @@ import { api, pickFolder } from "../../services/api";
 import {
   ACCENT_PRESETS,
   useTheme,
-  type ThemeMode,
+  type BackgroundMode,
+  type TrackDensity,
 } from "../../contexts/ThemeContext";
+import { readableOnColor } from "../../utils/color";
 import {
   removePlaylistFromBlacklist,
   removeTrackFromBlacklist,
@@ -18,16 +20,17 @@ import {
 } from "../../utils/discord";
 import {
   AlertIcon,
+  BlurIcon,
   CheckIcon,
   CloseIcon,
   EyeOffIcon,
   FolderIcon,
   FolderPlusIcon,
   GearIcon,
-  GradientIcon,
   ImageIcon,
   MusicIcon,
   NoteIcon,
+  OledIcon,
   PaletteIcon,
   PlusIcon,
   SparklesIcon,
@@ -66,30 +69,47 @@ interface SettingsModalProps {
 }
 
 const MODES: {
-  id: ThemeMode;
+  id: BackgroundMode;
   titleKey: TranslationKey;
   hintKey: TranslationKey;
-  icon: "sparkles" | "gradient" | "image";
 }[] = [
   {
-    id: "dynamic",
-    titleKey: "modeDynamicTitle",
-    hintKey: "modeDynamicHint",
-    icon: "sparkles",
+    id: "adaptive",
+    titleKey: "bgModeAdaptiveTitle",
+    hintKey: "bgModeAdaptiveHint",
   },
   {
-    id: "gradient",
-    titleKey: "modeGradientTitle",
-    hintKey: "modeGradientHint",
-    icon: "gradient",
+    id: "blur",
+    titleKey: "bgModeBlurTitle",
+    hintKey: "bgModeBlurHint",
+  },
+  {
+    id: "oled",
+    titleKey: "bgModeOledTitle",
+    hintKey: "bgModeOledHint",
   },
   {
     id: "image",
-    titleKey: "modeImageTitle",
-    hintKey: "modeImageHint",
-    icon: "image",
+    titleKey: "bgModeImageTitle",
+    hintKey: "bgModeImageHint",
   },
 ];
+
+const ACCENT_PRESET_LABELS: Record<string, TranslationKey> = {
+  emerald: "accentPresetEmerald",
+  indigo: "accentPresetIndigo",
+  crimson: "accentPresetCrimson",
+  amber: "accentPresetAmber",
+  teal: "accentPresetTeal",
+};
+
+const DENSITY_OPTIONS: { id: TrackDensity; labelKey: TranslationKey }[] = [
+  { id: "compact", labelKey: "densityCompact" },
+  { id: "standard", labelKey: "densityStandard" },
+];
+
+const CUSTOM_COLOR_RING =
+  "conic-gradient(from 180deg, #EF4444, #F97316, #EAB308, #22C55E, #3B82F6, #8B5CF6, #EF4444)";
 
 export function SettingsModal({
   open,
@@ -120,11 +140,16 @@ export function SettingsModal({
   const [elapsed, setElapsed] = useState(0);
 
   const {
-    mode,
-    setMode,
+    backgroundMode,
+    setBackgroundMode,
+    accentMode,
     accentColor,
     setAccentColor,
+    setAccentAuto,
     effectiveAccent,
+    accentForeground,
+    backdropAccent,
+    coverUrl,
     bgImagePath,
     bgImageUrl,
     bgDim,
@@ -133,6 +158,10 @@ export function SettingsModal({
     setBgBlur,
     chooseImage,
     resetImage,
+    trackDensity,
+    setTrackDensity,
+    showTrackCovers,
+    setShowTrackCovers,
   } = useTheme();
 
   const [trayClose, setTrayClose] = useState<boolean>(() => {
@@ -305,8 +334,13 @@ export function SettingsModal({
 
   const handleResetBackground = () => {
     resetImage();
-    setMode("dynamic");
   };
+
+  const customAccentActive =
+    accentMode === "manual" &&
+    !ACCENT_PRESETS.some(
+      (preset) => preset.color.toLowerCase() === accentColor.toLowerCase(),
+    );
 
   const hiddenTrackEntries: BlacklistItem[] = hiddenTrackIds.map((id) => {
     const track = libraryTracks.find((item) => item.id === id);
@@ -352,10 +386,10 @@ export function SettingsModal({
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <div className="relative shrink-0 overflow-hidden border-b border-white/5 px-5 pb-4 pt-5 sm:px-7 sm:pb-5 sm:pt-6">
-          <div className="pointer-events-none absolute -right-20 -top-24 h-56 w-56 rounded-full bg-[#1DB954]/20 blur-3xl" />
+          <div className="pointer-events-none absolute -right-20 -top-24 h-56 w-56 rounded-full bg-accent/20 blur-3xl" />
           <div className="relative flex items-start justify-between gap-4">
             <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#1DB954]/15 text-[#1DB954] ring-1 ring-inset ring-[#1DB954]/30">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent/15 text-accent ring-1 ring-inset ring-accent/30">
                 <GearIcon className="h-5 w-5" />
               </span>
               <div>
@@ -445,9 +479,9 @@ export function SettingsModal({
                 />
               </div>
 
-              <div className="mt-4 rounded-2xl border border-white/5 bg-[#1d1d1d] p-4 transition-colors duration-300 hover:border-[#1DB954]/20">
+              <div className="mt-4 rounded-2xl border border-white/5 bg-[#1d1d1d] p-4 transition-colors duration-300 hover:border-accent/20">
                 <div className="flex items-start gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1DB954]/12 text-[#1DB954] ring-1 ring-inset ring-[#1DB954]/20">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/12 text-accent ring-1 ring-inset ring-accent/20">
                     <FolderIcon className="h-5 w-5" />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -479,17 +513,17 @@ export function SettingsModal({
                       onChange={(event) => setMobilePath(event.target.value)}
                       placeholder={ANDROID_MUSIC_DIR}
                       disabled={scanning}
-                      className="h-11 w-full rounded-xl border border-white/10 bg-[#242424] px-3.5 text-sm text-white outline-none transition-colors placeholder:text-[#666] focus:border-[#1DB954]/60 focus:ring-2 focus:ring-[#1DB954]/15 disabled:opacity-60"
+                      className="h-11 w-full rounded-xl border border-white/10 bg-[#242424] px-3.5 text-sm text-white outline-none transition-colors placeholder:text-[#666] focus:border-accent/60 focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
                     />
 
                     <button
                       type="button"
                       onClick={handleMobileScan}
                       disabled={scanning}
-                      className="flex min-h-11 w-full items-center justify-center gap-2.5 rounded-full bg-[#1DB954] px-5 py-2.5 text-sm font-bold text-black shadow-[0_12px_30px_-12px_rgba(29,185,84,0.9)] transition-all duration-300 hover:bg-[#1ed760] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                      className="flex min-h-11 w-full items-center justify-center gap-2.5 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-accent-foreground sonora-accent-glow transition-all duration-300 hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {scanning ? (
-                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-black/25 border-t-black" />
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-accent-foreground/25 border-t-accent-foreground" />
                       ) : (
                         <MusicIcon className="h-4 w-4 shrink-0" />
                       )}
@@ -504,7 +538,7 @@ export function SettingsModal({
                           onClick={() => handlePresetScan(preset.path)}
                           disabled={scanning}
                           title={preset.path}
-                          className="flex min-h-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-center text-[11px] font-medium leading-tight text-[#B3B3B3] transition-colors hover:border-[#1DB954]/40 hover:text-white active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+                          className="flex min-h-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-center text-[11px] font-medium leading-tight text-[#B3B3B3] transition-colors hover:border-accent/40 hover:text-white active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {t(preset.labelKey)}
                         </button>
@@ -526,7 +560,7 @@ export function SettingsModal({
                         {t("scanningLibrary")}
                       </p>
                     ) : scanResult ? (
-                      <p className="sonora-fade-in rounded-xl border border-[#1DB954]/20 bg-[#1DB954]/[0.08] px-3 py-2 text-center text-xs font-medium text-[#3be97a]">
+                      <p className="sonora-fade-in rounded-xl border border-accent/20 bg-accent/[0.08] px-3 py-2 text-center text-xs font-medium text-accent">
                         {t("foundTracks", { n: scanResult.scanned })}
                       </p>
                     ) : null}
@@ -538,10 +572,10 @@ export function SettingsModal({
                     type="button"
                     onClick={handleScan}
                     disabled={scanning}
-                    className="group mt-4 flex min-h-11 w-full items-center justify-center gap-2.5 rounded-full bg-[#1DB954] px-5 py-2.5 text-sm font-bold text-black shadow-[0_12px_30px_-12px_rgba(29,185,84,0.9)] transition-all duration-300 hover:scale-[1.01] hover:bg-[#1ed760] hover:shadow-[0_16px_36px_-12px_rgba(29,185,84,0.7)] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100"
+                    className="group mt-4 flex min-h-11 w-full items-center justify-center gap-2.5 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-accent-foreground sonora-accent-glow transition-all duration-300 hover:scale-[1.01] hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100"
                   >
                     {scanning ? (
-                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-black/25 border-t-black" />
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-accent-foreground/25 border-t-accent-foreground" />
                     ) : (
                       <FolderPlusIcon className="h-4 w-4 transition-transform duration-300 group-hover:-translate-y-0.5" />
                     )}
@@ -574,7 +608,7 @@ export function SettingsModal({
                         onChange={(event) =>
                           handleMinDurationChange(event.target.value)
                         }
-                        className="h-11 w-20 rounded-xl border border-white/10 bg-[#242424] px-3 text-right text-sm font-semibold tabular-nums text-white outline-none transition-colors focus:border-[#1DB954]/60 focus:ring-2 focus:ring-[#1DB954]/15"
+                        className="h-11 w-20 rounded-xl border border-white/10 bg-[#242424] px-3 text-right text-sm font-semibold tabular-nums text-white outline-none transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
                       />
                       <span className="text-[11px] text-[#8a8a8a]">
                         {t("secondsUnit")}
@@ -607,7 +641,7 @@ export function SettingsModal({
                     </div>
                     <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#1DB954] via-[#3be97a] to-[#1DB954] transition-[width] duration-300 ease-out"
+                        className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out"
                         style={{ width: `${progress}%` }}
                       />
                     </div>
@@ -618,7 +652,7 @@ export function SettingsModal({
                 )}
 
                 {scanResult && !scanning && (
-                  <div className="sonora-fade-in mt-4 rounded-xl border border-[#1DB954]/15 bg-[#1DB954]/[0.06] p-3">
+                  <div className="sonora-fade-in mt-4 rounded-xl border border-accent/15 bg-accent/[0.06] p-3">
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                       <span className="text-[#B3B3B3]">
                         {t("scannedLabel")}{" "}
@@ -628,7 +662,7 @@ export function SettingsModal({
                       </span>
                       <span className="text-[#B3B3B3]">
                         {t("addedLabel")}{" "}
-                        <span className="font-semibold text-[#1DB954]">
+                        <span className="font-semibold text-accent">
                           {scanResult.added}
                         </span>
                       </span>
@@ -671,15 +705,15 @@ export function SettingsModal({
               </div>
 
               <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-white/5 bg-white/[0.02] px-3.5 py-3">
-                <SparklesIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#1DB954]" />
+                <SparklesIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
                 <p className="text-[11px] leading-relaxed text-[#717171]">
                   {t("formatsHint")}
                 </p>
               </div>
 
               {isMobile && (
-                <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-[#1DB954]/15 bg-[#1DB954]/[0.05] px-3.5 py-3">
-                  <MusicIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#1DB954]" />
+                <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-accent/15 bg-accent/[0.05] px-3.5 py-3">
+                  <MusicIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
                   <p className="text-[11px] leading-relaxed text-[#8a8a8a]">
                     {t("autoScanHint")}
                   </p>
@@ -699,30 +733,32 @@ export function SettingsModal({
                   title={t("backgroundModeTitle")}
                   hint={t("backgroundModeHint")}
                 />
-                <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   {MODES.map((item) => {
-                    const active = mode === item.id;
+                    const active = backgroundMode === item.id;
                     return (
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => setMode(item.id)}
+                        onClick={() => setBackgroundMode(item.id)}
                         aria-pressed={active}
-                        className={`group relative overflow-hidden rounded-2xl border p-2 text-left transition-all duration-300 ${
+                        className={`group relative overflow-hidden rounded-2xl border p-2 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
                           active
-                            ? "border-[#1DB954]/70 bg-[#1DB954]/10 shadow-[0_0_0_1px_rgba(29,185,84,0.25),0_18px_40px_-24px_rgba(29,185,84,0.8)]"
+                            ? "sonora-accent-card"
                             : "border-white/5 bg-white/[0.02] hover:-translate-y-0.5 hover:border-white/15 hover:bg-white/[0.05]"
                         }`}
                       >
                         <span
-                          className="relative flex h-16 w-full items-center justify-center overflow-hidden rounded-xl ring-1 ring-inset ring-white/10"
+                          className="relative flex h-16 w-full items-center justify-center overflow-hidden rounded-xl bg-[#161616] ring-1 ring-inset ring-white/10"
                           style={{
                             background:
-                              item.id === "dynamic"
-                                ? `linear-gradient(135deg, ${effectiveAccent} 0%, #1b3b28 58%, #121212 100%)`
-                                : item.id === "gradient"
-                                  ? "linear-gradient(135deg, #1DB954 0%, #3B82F6 45%, #8B5CF6 100%)"
-                                  : undefined,
+                              item.id === "adaptive"
+                                ? `linear-gradient(135deg, ${backdropAccent} 0%, #1c1c1c 58%, #101010 100%)`
+                                : item.id === "oled"
+                                  ? "#000000"
+                                  : item.id === "blur" && !coverUrl
+                                    ? `radial-gradient(circle at 30% 30%, ${backdropAccent} 0%, #141414 68%)`
+                                    : undefined,
                           }}
                         >
                           {item.id === "image" ? (
@@ -737,22 +773,36 @@ export function SettingsModal({
                                 <ImageIcon className="h-7 w-7" />
                               </span>
                             )
-                          ) : item.icon === "sparkles" ? (
-                            <SparklesIcon className="h-7 w-7 text-white/80 drop-shadow" />
+                          ) : item.id === "blur" ? (
+                            coverUrl ? (
+                              <>
+                                <img
+                                  src={coverUrl}
+                                  alt=""
+                                  className="h-full w-full scale-125 object-cover blur-[7px] transition-transform duration-500 group-hover:scale-[1.35]"
+                                />
+                                <span className="absolute inset-0 bg-black/45" />
+                                <BlurIcon className="relative h-6 w-6 text-white/85 drop-shadow" />
+                              </>
+                            ) : (
+                              <BlurIcon className="relative h-7 w-7 text-white/80 drop-shadow" />
+                            )
+                          ) : item.id === "oled" ? (
+                            <OledIcon className="h-7 w-7 text-white/70" />
                           ) : (
-                            <GradientIcon className="h-7 w-7 text-white/80 drop-shadow" />
+                            <SparklesIcon className="h-7 w-7 text-white/80 drop-shadow" />
                           )}
 
                           {active && (
-                            <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#1DB954] text-black shadow-lg">
+                            <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-lg">
                               <CheckIcon className="h-3 w-3" />
                             </span>
                           )}
                         </span>
-                        <span className="mt-2 block px-1 text-xs font-semibold text-white">
+                        <span className="mt-2 block px-1 text-[11px] font-semibold leading-tight text-white sm:text-xs">
                           {t(item.titleKey)}
                         </span>
-                        <span className="mt-0.5 block px-1 text-[10px] text-[#8a8a8a]">
+                        <span className="mt-0.5 block px-1 text-[10px] leading-snug text-[#8a8a8a]">
                           {t(item.hintKey)}
                         </span>
                       </button>
@@ -766,55 +816,128 @@ export function SettingsModal({
                   title={t("accentColorTitle")}
                   hint={t("accentColorHint")}
                 />
-                <div className="mt-3 flex flex-wrap items-center gap-2.5">
-                  {ACCENT_PRESETS.map((color) => {
-                    const active =
-                      accentColor.toLowerCase() === color.toLowerCase();
-                    return (
-                      <button
-                        key={color}
-                        type="button"
-                        onClick={() => setAccentColor(color)}
-                        aria-label={t("accentColorAria", { color })}
-                        aria-pressed={active}
-                        className={`h-9 w-9 rounded-full transition-all duration-300 hover:scale-110 ${
-                          active
-                            ? "scale-110 ring-2 ring-white ring-offset-2 ring-offset-[#161616]"
-                            : "ring-1 ring-inset ring-white/20"
-                        }`}
-                        style={{
-                          backgroundColor: color,
-                          boxShadow: active
-                            ? `0 0 18px ${color}80`
-                            : undefined,
-                        }}
-                      />
-                    );
-                  })}
-
-                  <label
-                    className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full p-[2px] transition-transform duration-300 hover:scale-110"
-                    style={{
-                      background:
-                        "conic-gradient(from 180deg, #EF4444, #F97316, #EAB308, #22C55E, #3B82F6, #8B5CF6, #EF4444)",
-                    }}
-                    title={t("customColor")}
+                <div className="mt-3 space-y-2.5">
+                  {/* Авто — цвет из обложки текущего трека */}
+                  <button
+                    type="button"
+                    onClick={setAccentAuto}
+                    aria-pressed={accentMode === "auto"}
+                    className={`flex min-h-11 w-full items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
+                      accentMode === "auto"
+                        ? "sonora-accent-card"
+                        : "border-white/5 bg-white/[0.02] hover:border-white/15 hover:bg-white/[0.05]"
+                    }`}
                   >
-                    <span className="flex h-full w-full items-center justify-center rounded-full bg-[#1a1a1a] text-[#B3B3B3]">
-                      <PlusIcon className="h-4 w-4" />
+                    <span
+                      className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white shadow-inner ring-1 ring-white/20"
+                      style={{
+                        background:
+                          "conic-gradient(from 210deg, #1DB954, #14B8A6, #6366F1, #E11D48, #F59E0B, #1DB954)",
+                      }}
+                    >
+                      <SparklesIcon className="h-4 w-4 drop-shadow" />
                     </span>
-                    <input
-                      type="color"
-                      value={accentColor}
-                      onChange={(event) => setAccentColor(event.target.value)}
-                      aria-label={t("customAccentAria")}
-                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                    />
-                  </label>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium text-white">
+                        {t("accentAutoLabel")}
+                      </span>
+                      <span className="mt-0.5 block text-[11px] leading-relaxed text-[#8a8a8a]">
+                        {t("accentAutoHint")}
+                      </span>
+                    </span>
+                    {accentMode === "auto" && (
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground">
+                        <CheckIcon className="h-3 w-3" />
+                      </span>
+                    )}
+                  </button>
 
-                  <span className="ml-1 rounded-md bg-white/5 px-2 py-1 font-mono text-[11px] uppercase tracking-wide text-white/60 ring-1 ring-inset ring-white/5">
-                    {accentColor}
-                  </span>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {ACCENT_PRESETS.map((preset) => {
+                      const active =
+                        accentMode === "manual" &&
+                        accentColor.toLowerCase() === preset.color.toLowerCase();
+                      const presetLabel = t(
+                        ACCENT_PRESET_LABELS[preset.id] ?? "customColor",
+                      );
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => setAccentColor(preset.color)}
+                          aria-label={t("accentColorAria", {
+                            color: presetLabel,
+                          })}
+                          aria-pressed={active}
+                          className={`flex min-h-11 items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
+                            active
+                              ? "border-accent/70 bg-accent/10"
+                              : "border-white/5 bg-white/[0.02] hover:border-white/15 hover:bg-white/[0.05]"
+                          }`}
+                        >
+                          <span
+                            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full ring-1 ring-inset ring-white/25"
+                            style={{
+                              backgroundColor: preset.color,
+                              color: readableOnColor(preset.color),
+                              boxShadow: active
+                                ? `0 0 14px ${preset.color}99`
+                                : undefined,
+                            }}
+                          >
+                            {active && <CheckIcon className="h-3.5 w-3.5" />}
+                          </span>
+                          <span className="min-w-0 flex-1 text-[11px] font-medium leading-tight text-white sm:text-xs">
+                            {presetLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+
+                    {/* Свой цвет через <input type="color"> */}
+                    <label
+                      title={t("customColor")}
+                      className={`relative flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-all duration-300 focus-within:ring-2 focus-within:ring-accent/50 ${
+                        customAccentActive
+                          ? "border-accent/70 bg-accent/10"
+                          : "border-white/5 bg-white/[0.02] hover:border-white/15 hover:bg-white/[0.05]"
+                      }`}
+                    >
+                      <span
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full p-[2px]"
+                        style={{ background: CUSTOM_COLOR_RING }}
+                      >
+                        <span
+                          className="flex h-full w-full items-center justify-center rounded-full bg-[#1a1a1a]"
+                          style={
+                            customAccentActive
+                              ? {
+                                  backgroundColor: accentColor,
+                                  color: accentForeground,
+                                }
+                              : { color: "#B3B3B3" }
+                          }
+                        >
+                          <PlusIcon className="h-3.5 w-3.5" />
+                        </span>
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[11px] font-medium leading-tight text-white sm:text-xs">
+                          {t("customColor")}
+                        </span>
+                        <span className="mt-0.5 block truncate font-mono text-[10px] uppercase tracking-wide text-[#8a8a8a]">
+                          {accentMode === "manual" ? accentColor : effectiveAccent}
+                        </span>
+                      </span>
+                      <input
+                        type="color"
+                        value={accentMode === "manual" ? accentColor : effectiveAccent}
+                        onChange={(event) => setAccentColor(event.target.value)}
+                        aria-label={t("customAccentAria")}
+                        className="absolute inset-0 h-full w-full cursor-pointer rounded-xl opacity-0"
+                      />
+                    </label>
+                  </div>
                 </div>
               </section>
 
@@ -840,7 +963,7 @@ export function SettingsModal({
                     <button
                       type="button"
                       onClick={() => void chooseImage()}
-                      className="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-white transition-all duration-300 hover:border-[#1DB954]/40 hover:bg-[#1DB954]/10 hover:text-[#1DB954]"
+                      className="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-white transition-all duration-300 hover:border-accent/40 hover:bg-accent/10 hover:text-accent"
                     >
                       {t("chooseEllipsis")}
                     </button>
@@ -905,6 +1028,56 @@ export function SettingsModal({
                   />
                 </div>
               </section>
+
+              <section className="mt-6">
+                <SectionTitle
+                  title={t("trackListTitle")}
+                  hint={t("trackListHint")}
+                />
+                <div className="mt-3 space-y-2.5">
+                  <div className="rounded-2xl border border-white/5 bg-[#1d1d1d] p-4">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-semibold text-white">
+                        {t("trackDensityLabel")}
+                      </h3>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-[#8a8a8a]">
+                        {t("trackDensityHint")}
+                      </p>
+                    </div>
+                    <div
+                      role="group"
+                      aria-label={t("trackDensityLabel")}
+                      className="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-white/5 bg-black/25 p-1"
+                    >
+                      {DENSITY_OPTIONS.map((option) => {
+                        const active = trackDensity === option.id;
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            onClick={() => setTrackDensity(option.id)}
+                            aria-pressed={active}
+                            className={`min-h-11 rounded-lg px-3 py-2 text-xs font-semibold transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:min-h-9 ${
+                              active
+                                ? "bg-accent text-accent-foreground sonora-accent-glow-sm"
+                                : "text-[#B3B3B3] hover:bg-white/5 hover:text-white"
+                            }`}
+                          >
+                            {t(option.labelKey)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <ToggleRow
+                    label={t("showTrackCoversLabel")}
+                    hint={t("showTrackCoversHint")}
+                    checked={showTrackCovers}
+                    onChange={setShowTrackCovers}
+                  />
+                </div>
+              </section>
             </div>
           ) : (
             <div
@@ -935,7 +1108,7 @@ export function SettingsModal({
                           aria-pressed={active}
                           className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
                             active
-                              ? "bg-[#1DB954] text-black shadow-[0_6px_20px_-8px_rgba(29,185,84,0.9)]"
+                              ? "bg-accent text-accent-foreground sonora-accent-glow-sm"
                               : "text-[#B3B3B3] hover:bg-white/5 hover:text-white"
                           }`}
                         >
@@ -1053,7 +1226,7 @@ function TabButton({
       onClick={onClick}
       className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2 text-[11px] font-semibold transition-all duration-300 sm:gap-2 sm:px-3 sm:text-xs [&>svg]:hidden sm:[&>svg]:block ${
         active
-          ? "bg-[#1DB954] text-black shadow-[0_6px_20px_-8px_rgba(29,185,84,0.9)]"
+          ? "bg-accent text-accent-foreground sonora-accent-glow-sm"
           : "text-[#9a9a9a] hover:bg-white/5 hover:text-white"
       }`}
     >
@@ -1075,7 +1248,7 @@ function StatCard({
 }) {
   const toneClass =
     tone === "accent"
-      ? "text-[#1DB954] bg-[#1DB954]/10 ring-[#1DB954]/20"
+      ? "text-accent bg-accent/10 ring-accent/20"
       : tone === "danger"
         ? "text-red-300 bg-red-500/10 ring-red-500/20"
         : "text-[#B3B3B3] bg-white/5 ring-white/5";
@@ -1126,7 +1299,7 @@ function ToggleRow({
       </span>
       <span
         className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-300 ${
-          checked ? "bg-[#1DB954]" : "bg-white/10"
+          checked ? "bg-accent" : "bg-white/10"
         }`}
       >
         <span
@@ -1254,7 +1427,7 @@ function RangeRow({
         step={step}
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
-        className="h-1 flex-1 cursor-pointer accent-[#1DB954]"
+        className="h-1 flex-1 cursor-pointer accent-[var(--accent-color)]"
       />
       <span className="w-11 shrink-0 text-right font-medium tabular-nums text-white">
         {display}

@@ -244,7 +244,7 @@ export function EditPlaylistModal({
                   <button
                     type="button"
                     onClick={chooseCover}
-                    className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2 py-2 text-[11px] font-semibold text-white transition-all duration-300 hover:border-[#1DB954]/40 hover:bg-[#1DB954]/10 hover:text-[#1DB954]"
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2 py-2 text-[11px] font-semibold text-white transition-all duration-300 hover:border-accent/40 hover:bg-accent/10 hover:text-accent"
                   >
                     <ImageIcon className="h-3.5 w-3.5" />
                     {t("choose")}
@@ -282,7 +282,7 @@ export function EditPlaylistModal({
                     maxLength={80}
                     placeholder={t("namePlaceholder")}
                     autoFocus
-                    className="w-full rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5 text-sm text-white outline-none transition-all duration-300 placeholder:text-[#5f5f5f] focus:border-[#1DB954]/60 focus:bg-black/35 focus:ring-2 focus:ring-[#1DB954]/15"
+                    className="w-full rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5 text-sm text-white outline-none transition-all duration-300 placeholder:text-[#5f5f5f] focus:border-accent/60 focus:bg-black/35 focus:ring-2 focus:ring-accent/15"
                   />
                 </label>
 
@@ -299,7 +299,7 @@ export function EditPlaylistModal({
                     maxLength={300}
                     rows={5}
                     placeholder={t("descriptionPlaceholder")}
-                    className="w-full resize-none rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5 text-sm leading-relaxed text-white outline-none transition-all duration-300 placeholder:text-[#5f5f5f] focus:border-[#1DB954]/60 focus:bg-black/35 focus:ring-2 focus:ring-[#1DB954]/15"
+                    className="w-full resize-none rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5 text-sm leading-relaxed text-white outline-none transition-all duration-300 placeholder:text-[#5f5f5f] focus:border-accent/60 focus:bg-black/35 focus:ring-2 focus:ring-accent/15"
                   />
                 </label>
 
@@ -323,7 +323,7 @@ export function EditPlaylistModal({
                       aria-label={t("blacklisted")}
                       onClick={() => togglePlaylistHidden(playlist.id)}
                       className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
-                        playlistHidden ? "bg-[#1DB954]" : "bg-white/10"
+                        playlistHidden ? "bg-accent" : "bg-white/10"
                       }`}
                     >
                       <span
@@ -345,7 +345,7 @@ export function EditPlaylistModal({
                 )}
 
                 <div className="flex items-start gap-2 rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2.5">
-                  <SparklesIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1DB954]" />
+                  <SparklesIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
                   <p className="text-[10px] leading-relaxed text-[#717171]">
                     {t("playlistCoverStorageHint")}
                   </p>
@@ -366,10 +366,10 @@ export function EditPlaylistModal({
             <button
               type="submit"
               disabled={saving || !name.trim()}
-              className="inline-flex items-center gap-2 rounded-full bg-[#1DB954] px-5 py-2 text-xs font-bold text-black shadow-[0_10px_24px_-10px_rgba(29,185,84,0.9)] transition-all duration-300 hover:scale-[1.03] hover:bg-[#1ed760] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
+              className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2 text-xs font-bold text-accent-foreground sonora-accent-glow-sm transition-all duration-300 hover:scale-[1.03] hover:brightness-110 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
             >
               {saving && (
-                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-black/25 border-t-black" />
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-accent-foreground/25 border-t-accent-foreground" />
               )}
               {t("save")}
             </button>

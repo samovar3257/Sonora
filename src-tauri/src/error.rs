@@ -14,6 +14,10 @@ pub enum AppError {
     #[error("not found: {0}")]
     NotFound(String),
 
+    /// Ошибка с машиночитаемым кодом (`YTDLP_MISSING`, `SPOTIFY_FETCH_FAILED`, …).
+    #[error("{code}: {message}")]
+    Code { code: String, message: String },
+
     #[error("{0}")]
     Other(String),
 }

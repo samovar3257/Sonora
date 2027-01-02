@@ -150,6 +150,10 @@ pub fn run() {
             commands::update_track_metadata,
             commands::update_discord_presence,
             commands::clear_discord_presence,
+            commands::resolve_online_track,
+            commands::resolve_online_source,
+            commands::download_ytdlp,
+            commands::save_online_track,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
